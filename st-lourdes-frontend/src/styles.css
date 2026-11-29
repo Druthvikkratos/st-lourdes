@@ -1,0 +1,73 @@
+:root {
+  --stl-navy: #13294b;
+  --stl-navy-light: #1e3f73;
+  --stl-gold: #c59b27;
+  --stl-gold-soft: #f7f1de;
+  --stl-bg: #f5f7fa;
+  --stl-text: #1e293b;
+}
+
+body {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  background-color: var(--stl-bg);
+  color: var(--stl-text);
+}
+
+.brand-serif {
+  font-family: 'Playfair Display', serif;
+  letter-spacing: 0.3px;
+}
+
+.bg-stl-navy {
+  background-color: var(--stl-navy) !important;
+}
+
+.text-stl-navy {
+  color: var(--stl-navy) !important;
+}
+
+.text-stl-gold {
+  color: var(--stl-gold) !important;
+}
+
+.btn-stl-primary {
+  background-color: var(--stl-navy);
+  border-color: var(--stl-navy);
+  color: #ffffff;
+  font-weight: 600;
+  transition: all 0.2s ease;
+}
+
+.btn-stl-primary:hover,
+.btn-stl-primary:focus {
+  background-color: var(--stl-navy-light);
+  border-color: var(--stl-navy-light);
+  color: #ffffff;
+}
+
+.btn-stl-gold {
+  background-color: var(--stl-gold);
+  border-color: var(--stl-gold);
+  color: #13294b;
+  font-weight: 700;
+}
+
+.btn-stl-gold:hover {
+  background-color: #b38b1e;
+  border-color: #b38b1e;
+  color: #13294b;
+}
+
+.card-classic {
+  border: 1px solid rgba(19, 41, 75, 0.08);
+  border-radius: 12px;
+  box-shadow: 0 4px 18px rgba(19, 41, 75, 0.05);
+  background: #ffffff;
+}
+
+.gold-divider {
+  height: 3px;
+  width: 56px;
+  background-color: var(--stl-gold);
+  border-radius: 2px;
+}

@@ -1,0 +1,21 @@
+<div class="container py-4">
+      <div class="card card-classic p-4 mb-4 border-start border-4 border-primary">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <div>
+            <h2 class="brand-serif h4 text-stl-navy mb-1">Employee Travel Desk</h2>
+            <p class="text-muted small mb-0">
+              {{ auth.currentUser()?.name }} ({{ auth.currentUser()?.employeeId }} • {{ auth.currentUser()?.department }})
+            </p>
+          </div>
+          <span class="badge bg-success-subtle text-success border border-success px-3 py-2">
+            3 Free Monthly Cancellations Available
+          </span>
+        </div>
+      </div>
+
+      <div class="card card-classic p-4 text-center text-muted">
+        <i class="bi bi-car-front fs-1 text-stl-navy mb-2"></i>
+        <h5 class="text-stl-navy">Trip Booking & Cancellation Tab</h5>
+        <p class="small mb-0">Full AC/Non-AC cab booking, capacity auto-filter & map picker will be enabled in Slice 3.</p>
+      </div>
+    </div>
