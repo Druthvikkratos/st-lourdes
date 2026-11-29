@@ -11,8 +11,9 @@ import { VehicleCategory } from './database/models/vehicle-category.model';
 import { Vehicle } from './database/models/vehicle.model';
 import { AuthModule } from './auth/auth.module';
 import { SeedService } from './database/seed.service';
-import { FleetModule } from './fleet/fleet.module';
 import { UsersModule } from './users/users/users.module';
+import { TripsModule } from './trips/trips/trips.module';
+import { FleetModule } from './fleet/fleet/fleet.module';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -45,7 +46,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     ]),
     AuthModule,
     FleetModule,
-    UsersModule
+    UsersModule,
+    TripsModule
   ],
   controllers: [AppController],
   providers: [AppService, SeedService],
