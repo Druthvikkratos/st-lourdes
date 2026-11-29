@@ -2,21 +2,48 @@ import { Module } from '@nestjs/common';
 import { createObserveModule } from '@nestjs/observe';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { SequelizeModule } from '@nestjs/sequelize';
+import { User } from './database/models/user.model';
+import { ServiceType } from './database/models/service-type.model';
+import { Trip } from './database/models/trip.model';
+import { VehicleCategory } from './database/models/vehicle-category.model';
+import { Vehicle } from './database/models/vehicle.model';
+import { AuthModule } from './auth/auth.module';
+import { SeedService } from './database/seed.service';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
 @Module({
   imports: [
-    // Distributed tracing, auto-correlated logs, request/job metrics, error
-    // telemetry, alarms, and more — out of the box. Sign up at https://observe.nestjs.com,
-    // then run `npx @nestjs/observe link` to write your key pair into .env.
-    ObserveModule.forRoot({
-      appKey: process.env.OBSERVE_APP_KEY ?? 'YOUR_APP_KEY',
-      appSecret: process.env.OBSERVE_APP_SECRET ?? 'YOUR_APP_SECRET',
-      serviceId: 'st-lourdes-backend',
+    ConfigModule.forRoot({ isGlobal: true }),
+    SequelizeModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        dialect: 'postgres',
+        host: config.get<string>('DB_HOST', 'localhost'),
+        port: config.get<number>('DB_PORT', 5432),
+        username: config.get<string>('DB_USER', 'postgres'),
+        password: config.get<string>('DB_PASS', 'postgres'),
+        database: config.get<string>('DB_NAME', 'stlourdes_db'),
+        models: [User, ServiceType, VehicleCategory, Vehicle, Trip],
+        autoLoadModels: true,
+        synchronize: true,
+        sync: { alter: true }, // Automatically adds new columns without migrations!
+        logging: false,
+      }),
     }),
+    SequelizeModule.forFeature([
+      User,
+      ServiceType,
+      VehicleCategory,
+      Vehicle,
+      Trip,
+    ]),
+    AuthModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [AppService, SeedService],
 })
 export class AppModule {}
