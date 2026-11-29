@@ -1,35 +1,441 @@
 <div class="container py-4">
+  <!-- Header Banner -->
   <div class="card card-classic p-4 mb-4 border-start border-4 border-warning">
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
-        <h2 class="brand-serif h4 text-stl-navy mb-1">Transport Control & Dispatch</h2>
+        <h2 class="brand-serif h4 text-stl-navy mb-1">Transport Control & Fleet Master</h2>
         <p class="text-muted small mb-0">
-          Welcome, {{ auth.currentUser()?.name }} — Manage fleet (AC/Non-AC), drivers, and trip
-          assignments.
+          Welcome, {{ auth.currentUser()?.name }} — Manage AC/Non-AC vehicles, drivers, employees,
+          and service packages.
         </p>
       </div>
-      <span class="badge bg-stl-navy px-3 py-2">Admin Portal</span>
+      <div class="d-flex gap-2">
+        <span class="badge bg-stl-navy px-3 py-2">{{ vehicles().length }} Vehicles</span>
+        <span class="badge bg-success px-3 py-2">{{ driverCount() }} Drivers</span>
+        <span class="badge bg-primary px-3 py-2">{{ employeeCount() }} Employees</span>
+      </div>
     </div>
   </div>
 
-  <div class="row g-3">
-    <div class="col-md-4">
-      <div class="card card-classic p-3">
-        <div class="text-muted small">Fleet & Master Setup</div>
-        <div class="fw-bold text-stl-navy mt-1">Coming in Slice 2</div>
+  @if (toastMsg()) {
+    <div class="alert alert-success alert-dismissible py-2 small" role="alert">
+      <i class="bi bi-check-circle-fill me-2"></i>{{ toastMsg() }}
+      <button type="button" class="btn-close btn-sm" (click)="toastMsg.set('')"></button>
+    </div>
+  }
+  @if (errorMsg()) {
+    <div class="alert alert-danger alert-dismissible py-2 small" role="alert">
+      <i class="bi bi-exclamation-triangle-fill me-2"></i>{{ errorMsg() }}
+      <button type="button" class="btn-close btn-sm" (click)="errorMsg.set('')"></button>
+    </div>
+  }
+
+  <!-- Navigation Tabs -->
+  <ul class="nav nav-pills mb-4 gap-2">
+    <li class="nav-item">
+      <button
+        class="nav-link"
+        [class.active]="activeTab() === 'FLEET'"
+        [class.bg-stl-navy]="activeTab() === 'FLEET'"
+        (click)="activeTab.set('FLEET')"
+      >
+        <i class="bi bi-car-front-fill me-1"></i> Fleet Vehicles (AC / Non-AC)
+      </button>
+    </li>
+    <li class="nav-item">
+      <button
+        class="nav-link"
+        [class.active]="activeTab() === 'USERS'"
+        [class.bg-stl-navy]="activeTab() === 'USERS'"
+        (click)="activeTab.set('USERS')"
+      >
+        <i class="bi bi-people-fill me-1"></i> Employees & Drivers
+      </button>
+    </li>
+    <li class="nav-item">
+      <button
+        class="nav-link"
+        [class.active]="activeTab() === 'SERVICES'"
+        [class.bg-stl-navy]="activeTab() === 'SERVICES'"
+        (click)="activeTab.set('SERVICES')"
+      >
+        <i class="bi bi-briefcase-fill me-1"></i> Travel Services
+      </button>
+    </li>
+  </ul>
+
+  <!-- TAB 1: FLEET VEHICLES -->
+  @if (activeTab() === 'FLEET') {
+    <div class="row g-4">
+      <div class="col-lg-4">
+        <div class="card card-classic p-4">
+          <h5 class="brand-serif text-stl-navy mb-3">Add New Vehicle</h5>
+          <form [formGroup]="vehicleForm" (ngSubmit)="addVehicle()">
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Vehicle Model / Name</label>
+              <input
+                type="text"
+                class="form-control"
+                formControlName="vehicleName"
+                placeholder="e.g. Toyota Innova Crysta"
+              />
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Registration Number</label>
+              <input
+                type="text"
+                class="form-control text-uppercase"
+                formControlName="vehicleNo"
+                placeholder="e.g. TN-01-AB-1234"
+              />
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Vehicle Category & Seats</label>
+              <select class="form-select" formControlName="categoryId">
+                <option value="" disabled>Select category...</option>
+                @for (cat of categories(); track cat.id) {
+                  <option [value]="cat.id">
+                    {{ cat.name }} ({{ cat.seatCapacity }} Passengers)
+                  </option>
+                }
+              </select>
+            </div>
+            <div class="mb-4">
+              <label class="form-label small fw-semibold d-block">Comfort Type</label>
+              <div class="btn-group w-100" role="group">
+                <input
+                  type="radio"
+                  class="btn-check"
+                  id="acYes"
+                  value="AC"
+                  formControlName="acType"
+                />
+                <label class="btn btn-outline-primary" for="acYes"
+                  ><i class="bi bi-snow me-1"></i> AC</label
+                >
+
+                <input
+                  type="radio"
+                  class="btn-check"
+                  id="acNo"
+                  value="NON_AC"
+                  formControlName="acType"
+                />
+                <label class="btn btn-outline-secondary" for="acNo"
+                  ><i class="bi bi-wind me-1"></i> Non-AC</label
+                >
+              </div>
+            </div>
+            <button
+              type="submit"
+              class="btn btn-stl-primary w-100"
+              [disabled]="vehicleForm.invalid"
+            >
+              <i class="bi bi-plus-circle me-1"></i> Add to Fleet
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <div class="col-lg-8">
+        <div class="card card-classic p-4">
+          <h5 class="brand-serif text-stl-navy mb-3">Registered Fleet ({{ vehicles().length }})</h5>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light small text-uppercase">
+                <tr>
+                  <th>Vehicle</th>
+                  <th>Category</th>
+                  <th>AC / Non-AC</th>
+                  <th>Status</th>
+                  <th class="text-end">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (v of vehicles(); track v.id) {
+                  <tr>
+                    <td>
+                      <div class="fw-semibold text-stl-navy">{{ v.vehicleName }}</div>
+                      <small class="text-muted font-monospace">{{ v.vehicleNo }}</small>
+                    </td>
+                    <td>
+                      <span class="badge bg-light text-dark border">{{ v.category?.name }}</span>
+                    </td>
+                    <td>
+                      @if (v.acType === 'AC') {
+                        <span class="badge bg-info-subtle text-info-emphasis border border-info">
+                          <i class="bi bi-snow me-1"></i>AC
+                        </span>
+                      } @else {
+                        <span class="badge bg-secondary-subtle text-secondary-emphasis border"
+                          >Non-AC</span
+                        >
+                      }
+                    </td>
+                    <td>
+                      @if (v.isAvailable) {
+                        <span class="badge bg-success-subtle text-success">Available</span>
+                      } @else {
+                        <span class="badge bg-danger-subtle text-danger">In Maintenance</span>
+                      }
+                    </td>
+                    <td class="text-end">
+                      <button
+                        class="btn btn-sm btn-outline-secondary"
+                        (click)="toggleVehicle(v.id)"
+                      >
+                        {{ v.isAvailable ? 'Mark Unavailable' : 'Activate' }}
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </div>
-    <div class="col-md-4">
-      <div class="card card-classic p-3">
-        <div class="text-muted small">Pending Trip Assignments</div>
-        <div class="fw-bold text-stl-navy mt-1">Coming in Slice 4</div>
+  }
+
+  <!-- TAB 2: EMPLOYEES & DRIVERS -->
+  @if (activeTab() === 'USERS') {
+    <div class="row g-4">
+      <div class="col-lg-4">
+        <div class="card card-classic p-4">
+          <h5 class="brand-serif text-stl-navy mb-3">Register Staff / Driver</h5>
+          <form [formGroup]="userForm" (ngSubmit)="addUser()">
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Role</label>
+              <select class="form-select" formControlName="role">
+                <option value="EMPLOYEE">Employee</option>
+                <option value="DRIVER">Driver</option>
+                <option value="ADMIN">Admin</option>
+              </select>
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Full Name</label>
+              <input
+                type="text"
+                class="form-control"
+                formControlName="name"
+                placeholder="Full Name"
+              />
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Email</label>
+              <input
+                type="email"
+                class="form-control"
+                formControlName="email"
+                placeholder="user@stlourdes.com"
+              />
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Mobile Number</label>
+              <input
+                type="text"
+                class="form-control"
+                formControlName="mobile"
+                placeholder="9876543210"
+              />
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Initial Password</label>
+              <input type="text" class="form-control" formControlName="password" />
+            </div>
+
+            @if (userForm.value.role === 'EMPLOYEE') {
+              <div class="mb-2">
+                <label class="form-label small fw-semibold">Employee ID</label>
+                <input
+                  type="text"
+                  class="form-control"
+                  formControlName="employeeId"
+                  placeholder="EMP-102"
+                />
+              </div>
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Department</label>
+                <input
+                  type="text"
+                  class="form-control"
+                  formControlName="department"
+                  placeholder="Operations"
+                />
+              </div>
+            }
+
+            @if (userForm.value.role === 'DRIVER') {
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Driving License No.</label>
+                <input
+                  type="text"
+                  class="form-control text-uppercase"
+                  formControlName="licenseNo"
+                  placeholder="TN-01-2020009988"
+                />
+              </div>
+            }
+
+            <button
+              type="submit"
+              class="btn btn-stl-primary w-100 mt-2"
+              [disabled]="userForm.invalid"
+            >
+              <i class="bi bi-person-plus me-1"></i> Create Account
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <div class="col-lg-8">
+        <div class="card card-classic p-4">
+          <h5 class="brand-serif text-stl-navy mb-3">Registered Users ({{ users().length }})</h5>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light small text-uppercase">
+                <tr>
+                  <th>Name & Contact</th>
+                  <th>Role</th>
+                  <th>ID / License</th>
+                  <th>Status</th>
+                  <th class="text-end">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (u of users(); track u.id) {
+                  <tr>
+                    <td>
+                      <div class="fw-semibold text-stl-navy">{{ u.name }}</div>
+                      <small class="text-muted">{{ u.email }} • {{ u.mobile }}</small>
+                    </td>
+                    <td>
+                      <span
+                        class="badge"
+                        [class.bg-dark]="u.role === 'ADMIN'"
+                        [class.bg-primary]="u.role === 'EMPLOYEE'"
+                        [class.bg-success]="u.role === 'DRIVER'"
+                      >
+                        {{ u.role }}
+                      </span>
+                    </td>
+                    <td class="small">
+                      @if (u.role === 'EMPLOYEE') {
+                        <span>{{ u.employeeId }} ({{ u.department }})</span>
+                      } @else if (u.role === 'DRIVER') {
+                        <span class="font-monospace">{{ u.licenseNo }}</span>
+                      } @else {
+                        <span class="text-muted">—</span>
+                      }
+                    </td>
+                    <td>
+                      <span
+                        class="badge"
+                        [class.bg-success-subtle]="u.isActive"
+                        [class.text-success]="u.isActive"
+                        [class.bg-danger-subtle]="!u.isActive"
+                        [class.text-danger]="!u.isActive"
+                      >
+                        {{ u.isActive ? 'Active' : 'Disabled' }}
+                      </span>
+                    </td>
+                    <td class="text-end">
+                      <button class="btn btn-sm btn-outline-secondary" (click)="toggleUser(u.id)">
+                        {{ u.isActive ? 'Disable' : 'Enable' }}
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </div>
-    <div class="col-md-4">
-      <div class="card card-classic p-3">
-        <div class="text-muted small">Cancellation & Waiting Audit</div>
-        <div class="fw-bold text-stl-navy mt-1">Coming in Slice 4 & 5</div>
+  }
+
+  <!-- TAB 3: TRAVEL SERVICES -->
+  @if (activeTab() === 'SERVICES') {
+    <div class="row g-4">
+      <div class="col-lg-4">
+        <div class="card card-classic p-4">
+          <h5 class="brand-serif text-stl-navy mb-3">Add Service Package</h5>
+          <form [formGroup]="serviceForm" (ngSubmit)="addService()">
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Service Name</label>
+              <input
+                type="text"
+                class="form-control"
+                formControlName="name"
+                placeholder="e.g. Temple Pilgrimage Package"
+              />
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Short Code</label>
+              <input
+                type="text"
+                class="form-control text-uppercase"
+                formControlName="code"
+                placeholder="PILGRIMAGE_PKG"
+              />
+            </div>
+            <button
+              type="submit"
+              class="btn btn-stl-primary w-100"
+              [disabled]="serviceForm.invalid"
+            >
+              <i class="bi bi-plus-circle me-1"></i> Save Service
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <div class="col-lg-8">
+        <div class="card card-classic p-4">
+          <h5 class="brand-serif text-stl-navy mb-3">
+            Configured Services ({{ services().length }})
+          </h5>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light small text-uppercase">
+                <tr>
+                  <th>Service Title</th>
+                  <th>Code</th>
+                  <th>Status</th>
+                  <th class="text-end">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (s of services(); track s.id) {
+                  <tr>
+                    <td class="fw-semibold text-stl-navy">{{ s.name }}</td>
+                    <td class="font-monospace small text-muted">{{ s.code }}</td>
+                    <td>
+                      <span
+                        class="badge"
+                        [class.bg-success-subtle]="s.isActive"
+                        [class.text-success]="s.isActive"
+                        [class.bg-secondary-subtle]="!s.isActive"
+                        [class.text-secondary]="!s.isActive"
+                      >
+                        {{ s.isActive ? 'Active' : 'Hidden' }}
+                      </span>
+                    </td>
+                    <td class="text-end">
+                      <button
+                        class="btn btn-sm btn-outline-secondary"
+                        (click)="toggleService(s.id)"
+                      >
+                        {{ s.isActive ? 'Disable' : 'Enable' }}
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </div>
-  </div>
+  }
 </div>
