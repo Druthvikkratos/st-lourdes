@@ -4,9 +4,12 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AdminMasterService } from '../../core/services/admin-master-service';
 import { VehicleCategory, Vehicle, ServiceType } from '../../core/models/fleet.model';
 import { User } from '../../core/models/user.model';
+import { MonthlyReportResponse, TripService } from '../../core/services/trip-service';
+import { Trip, TripStatus } from '../../core/models/trip.model';
+import { DatePipe } from '@angular/common';
 
 @Component({
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, DatePipe],
   selector: 'app-admin-dashboard',
   styleUrl: './admin-dashboard.css',
   templateUrl: './admin-dashboard.html',
@@ -14,9 +17,19 @@ import { User } from '../../core/models/user.model';
 export class AdminDashboard {
   auth = inject(AuthService);
   private api = inject(AdminMasterService);
+  private tripsApi = inject(TripService);
   private fb = inject(FormBuilder);
 
-  activeTab = signal<'FLEET' | 'USERS' | 'SERVICES'>('FLEET');
+  activeTab = signal<'DISPATCH' | 'REPORTS' | 'FLEET' | 'USERS' | 'SERVICES'>('DISPATCH');
+  trips = signal<Trip[]>([]);
+  tripFilter = signal<'ALL' | TripStatus>('ALL');
+  selectedTripForAssign = signal<Trip | null>(null);
+  availableVehicles = signal<Vehicle[]>([]);
+  availableDrivers = signal<User[]>([]);
+  loadingResources = signal(false);
+  assigning = signal(false);
+
+  monthlyReport = signal<MonthlyReportResponse | null>(null);
   categories = signal<VehicleCategory[]>([]);
   vehicles = signal<Vehicle[]>([]);
   users = signal<User[]>([]);
@@ -25,7 +38,17 @@ export class AdminDashboard {
   errorMsg = signal('');
 
   driverCount = computed(() => this.users().filter((u) => u.role === 'DRIVER').length);
+  pendingTripsCount = computed(() => this.trips().filter((t) => t.status === 'PENDING').length);
+  filteredTrips = computed(() => {
+    const f = this.tripFilter();
+    return f === 'ALL' ? this.trips() : this.trips().filter((t) => t.status === f);
+  });
   employeeCount = computed(() => this.users().filter((u) => u.role === 'EMPLOYEE').length);
+
+  assignForm = this.fb.nonNullable.group({
+    vehicleId: ['', Validators.required],
+    driverId: ['', Validators.required],
+  });
 
   vehicleForm = this.fb.nonNullable.group({
     vehicleName: ['', Validators.required],
@@ -55,10 +78,124 @@ export class AdminDashboard {
   }
 
   loadAll() {
+    this.tripsApi.getAllTripsForAdmin().subscribe((res) => this.trips.set(res));
     this.api.getCategories().subscribe((res) => this.categories.set(res));
     this.api.getVehicles().subscribe((res) => this.vehicles.set(res));
     this.api.getUsers().subscribe((res) => this.users.set(res));
     this.api.getServices().subscribe((res) => this.services.set(res));
+  }
+
+  openAssignPanel(trip: Trip) {
+    this.selectedTripForAssign.set(trip);
+    this.loadingResources.set(true);
+    this.assignForm.reset({
+      vehicleId: trip.vehicleId || '',
+      driverId: trip.driverId || '',
+    });
+
+    this.tripsApi.getAvailableResources(trip.id).subscribe({
+      next: (res) => {
+        this.availableVehicles.set(res.vehicles);
+        this.availableDrivers.set(res.drivers);
+        this.loadingResources.set(false);
+      },
+      error: (err) => {
+        this.loadingResources.set(false);
+        this.errorMsg.set(err?.error?.message || 'Unable to load available vehicles and drivers');
+      },
+    });
+  }
+
+  closeAssignPanel() {
+    this.selectedTripForAssign.set(null);
+    this.availableVehicles.set([]);
+    this.availableDrivers.set([]);
+  }
+
+  submitAssignment() {
+    const target = this.selectedTripForAssign();
+    if (!target || this.assignForm.invalid) return;
+
+    this.assigning.set(true);
+    const { vehicleId, driverId } = this.assignForm.getRawValue();
+
+    this.tripsApi.assignTrip(target.id, vehicleId, driverId).subscribe({
+      next: (updatedTrip) => {
+        this.assigning.set(false);
+        this.trips.update((list) => list.map((t) => (t.id === updatedTrip.id ? updatedTrip : t)));
+        this.toastMsg.set(
+          `Assigned ${updatedTrip.vehicle?.vehicleNo} & Driver ${updatedTrip.driver?.name} to ${updatedTrip.tripCode}. Start OTP: ${updatedTrip.startOtp}`,
+        );
+        this.closeAssignPanel();
+      },
+      error: (err) => {
+        this.assigning.set(false);
+        this.errorMsg.set(err?.error?.message || 'Assignment failed');
+      },
+    });
+  }
+
+  openReportsTab() {
+    this.activeTab.set('REPORTS');
+    this.tripsApi.getMonthlyReport().subscribe({
+      next: (res) => this.monthlyReport.set(res),
+      error: (err) => this.errorMsg.set(err?.error?.message || 'Failed to load monthly report'),
+    });
+  }
+
+  exportReportCsv() {
+    const rep = this.monthlyReport();
+    if (!rep) {
+      this.errorMsg.set('Report data is still loading. Please wait a second and try again.');
+      return;
+    }
+
+    const headers = [
+      'Trip Code',
+      'Pickup Time',
+      'Employee Name',
+      'Employee ID',
+      'Department',
+      'Booking Category',
+      'Service',
+      'Passengers',
+      'Vehicle No',
+      'Driver Name',
+      'Status',
+      'Cancellation Type',
+      'Waiting Charges (INR)',
+    ];
+
+    const rows = rep.trips.map((t) => [
+      t.tripCode,
+      `"${new Date(t.pickupTime).toLocaleString()}"`,
+      `"${(t.employee?.name || '').replace(/"/g, '""')}"`,
+      t.employee?.employeeId || '',
+      `"${(t.employee?.department || '').replace(/"/g, '""')}"`,
+      t.bookingCategory,
+      `"${(t.serviceType?.name || '').replace(/"/g, '""')}"`,
+      t.passengerCount,
+      t.vehicle?.vehicleNo || '',
+      `"${(t.driver?.name || '').replace(/"/g, '""')}"`,
+      t.status,
+      t.cancellationType || '',
+      t.waitingCharges || 0,
+    ]);
+
+    // Prepend UTF-8 BOM (\uFEFF) so Microsoft Excel opens Unicode/INR cleanly
+    const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `St_Lourdes_Trip_Report_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    this.toastMsg.set('Monthly trip report downloaded as CSV.');
   }
 
   addVehicle() {

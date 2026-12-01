@@ -8,21 +8,29 @@ import { InjectModel } from '@nestjs/sequelize';
 import { ServiceType } from '../../database/models/service-type.model';
 import { Trip } from '../../database/models/trip.model';
 import { VehicleCategory } from '../../database/models/vehicle-category.model';
-import { CancellationType, TripStatus } from '../../database/models/enums';
+import { CancellationType, TripStatus, UserRole } from '../../database/models/enums';
 import { CreateTripDto } from '../dto/create-trip.dto';
 import { Vehicle } from '../../database/models/vehicle.model';
 import { User } from '../../database/models/user.model';
 import { Op } from 'sequelize';
 import { CancelTripDto } from '../dto/cancel-trip.dto';
+import { AssignTripDto } from '../dto/assign-trip.dto';
 
 @Injectable()
 export class TripsService {
   private readonly MONTHLY_FREE_CANCEL_LIMIT = 3;
+  private readonly ACTIVE_TRIP_STATUSES = [
+    TripStatus.ASSIGNED,
+    TripStatus.DRIVER_ARRIVED,
+    TripStatus.IN_PROGRESS,
+  ];
 
   constructor(
     @InjectModel(Trip) private tripModel: typeof Trip,
     @InjectModel(VehicleCategory) private categoryModel: typeof VehicleCategory,
     @InjectModel(ServiceType) private serviceModel: typeof ServiceType,
+    @InjectModel(Vehicle) private vehicleModel: typeof Vehicle,
+    @InjectModel(User) private userModel: typeof User,
   ) {}
 
   async createBooking(employeeId: string, dto: CreateTripDto) {
@@ -192,6 +200,174 @@ export class TripsService {
             : 'Marked CHARGEABLE: Monthly limit of 3 free cancellations already reached.',
     };
   }
+
+  async getAllTripsForAdmin(status?: TripStatus) {
+    return this.tripModel.findAll({
+      where: status ? { status } : undefined,
+      include: [
+        { model: User, as: 'employee', attributes: ['id', 'name', 'email', 'mobile', 'employeeId', 'department'] },
+        { model: ServiceType },
+        { model: VehicleCategory },
+        { model: Vehicle, include: [VehicleCategory] },
+        { model: User, as: 'driver', attributes: ['id', 'name', 'mobile', 'licenseNo', 'isOnDuty'] },
+      ],
+      order: [['pickupTime', 'ASC']],
+    });
+  }
+
+  async getAvailableResourcesForTrip(tripId: string) {
+    const trip = await this.findTripById(tripId);
+
+    // Find overlapping active trips
+    const overlappingTrips = await this.tripModel.findAll({
+      where: {
+        id: { [Op.ne]: trip.id },
+        status: { [Op.in]: this.ACTIVE_TRIP_STATUSES },
+        pickupTime: { [Op.lt]: trip.estimatedEndTime },
+        estimatedEndTime: { [Op.gt]: trip.pickupTime },
+      },
+      attributes: ['vehicleId', 'driverId'],
+    });
+
+    const busyVehicleIds = overlappingTrips.map((t) => t.vehicleId).filter(Boolean) as string[];
+    const busyDriverIds = overlappingTrips.map((t) => t.driverId).filter(Boolean) as string[];
+
+    // Filter vehicles: available, matching AC/Non-AC, enough seats, and not busy in time window
+    const allAvailableVehicles = await this.vehicleModel.findAll({
+      where: {
+        isAvailable: true,
+        acType: trip.requestedAcType,
+        ...(busyVehicleIds.length > 0 ? { id: { [Op.notIn]: busyVehicleIds } } : {}),
+      },
+      include: [
+        {
+          model: VehicleCategory,
+          where: { seatCapacity: { [Op.gte]: trip.passengerCount } },
+        },
+      ],
+      order: [['vehicleName', 'ASC']],
+    });
+
+    // Prioritize exact requested category first, then larger upgrades
+    const sortedVehicles = allAvailableVehicles.sort((a, b) => {
+      const aExact = a.categoryId === trip.requestedCategoryId ? 0 : 1;
+      const bExact = b.categoryId === trip.requestedCategoryId ? 0 : 1;
+      return aExact - bExact || (a.category?.seatCapacity || 0) - (b.category?.seatCapacity || 0);
+    });
+
+    // Filter drivers: active, on duty, and not busy in time window
+    const availableDrivers = await this.userModel.findAll({
+      where: {
+        role: UserRole.DRIVER,
+        isActive: true,
+        isOnDuty: true,
+        ...(busyDriverIds.length > 0 ? { id: { [Op.notIn]: busyDriverIds } } : {}),
+      },
+      attributes: ['id', 'name', 'mobile', 'licenseNo', 'isOnDuty'],
+      order: [['name', 'ASC']],
+    });
+
+    return {
+      tripId: trip.id,
+      vehicles: sortedVehicles,
+      drivers: availableDrivers,
+    };
+  }
+
+  async assignTrip(tripId: string, dto: AssignTripDto) {
+    const trip = await this.findTripById(tripId);
+    if (![TripStatus.PENDING, TripStatus.ASSIGNED].includes(trip.status)) {
+      throw new BadRequestException(`Cannot assign resources to a trip in ${trip.status} status`);
+    }
+
+    const vehicle = await this.vehicleModel.findByPk(dto.vehicleId, { include: [VehicleCategory] });
+    if (!vehicle || !vehicle.isAvailable) {
+      throw new BadRequestException('Selected vehicle is not available');
+    }
+    if (vehicle.category.seatCapacity < trip.passengerCount) {
+      throw new BadRequestException(
+        `Selected vehicle only holds ${vehicle.category.seatCapacity} passengers, but ${trip.passengerCount} were booked.`,
+      );
+    }
+
+    const driver = await this.userModel.findByPk(dto.driverId);
+    if (!driver || driver.role !== UserRole.DRIVER || !driver.isActive || !driver.isOnDuty) {
+      throw new BadRequestException('Selected driver is inactive or off duty');
+    }
+
+    // Re-check double booking right before saving
+    const conflict = await this.tripModel.findOne({
+      where: {
+        id: { [Op.ne]: trip.id },
+        status: { [Op.in]: this.ACTIVE_TRIP_STATUSES },
+        pickupTime: { [Op.lt]: trip.estimatedEndTime },
+        estimatedEndTime: { [Op.gt]: trip.pickupTime },
+        [Op.or]: [{ vehicleId: dto.vehicleId }, { driverId: dto.driverId }],
+      },
+    });
+
+    if (conflict) {
+      throw new BadRequestException(
+        `Schedule conflict detected with trip ${conflict.tripCode}. Vehicle or Driver is already booked during this window.`,
+      );
+    }
+
+    // Generate 4-digit OTP (keep existing OTP if reassigning)
+    const startOtp = trip.startOtp || String(Math.floor(1000 + Math.random() * 9000));
+
+    trip.vehicleId = vehicle.id;
+    trip.driverId = driver.id;
+    trip.assignedAt = new Date();
+    trip.startOtp = startOtp;
+    trip.status = TripStatus.ASSIGNED;
+    await trip.save();
+
+    return this.findTripById(trip.id);
+  }
+
+  async getAdminMonthlyReport(month?: number, year?: number) {
+    const now = new Date();
+    const targetYear = year || now.getFullYear();
+    const targetMonth = month ? month - 1 : now.getMonth();
+
+    const start = new Date(targetYear, targetMonth, 1, 0, 0, 0, 0);
+    const end = new Date(targetYear, targetMonth + 1, 0, 23, 59, 59, 999);
+
+    const trips = await this.tripModel.findAll({
+      where: {
+        pickupTime: { [Op.between]: [start, end] },
+      },
+      include: [
+        { model: User, as: 'employee', attributes: ['id', 'name', 'employeeId', 'department'] },
+        { model: ServiceType },
+        { model: VehicleCategory },
+        { model: Vehicle },
+        { model: User, as: 'driver', attributes: ['id', 'name', 'mobile'] },
+      ],
+      order: [['pickupTime', 'DESC']],
+    });
+
+    const summary = {
+      totalTrips: trips.length,
+      completedTrips: trips.filter((t) => t.status === TripStatus.COMPLETED).length,
+      pendingTrips: trips.filter((t) => t.status === TripStatus.PENDING).length,
+      assignedTrips: trips.filter((t) =>
+        [TripStatus.ASSIGNED, TripStatus.DRIVER_ARRIVED, TripStatus.IN_PROGRESS].includes(t.status),
+      ).length,
+      freeCancellations: trips.filter(
+        (t) => t.status === TripStatus.CANCELLED && t.cancellationType === CancellationType.FREE,
+      ).length,
+      chargeableCancellations: trips.filter(
+        (t) => t.status === TripStatus.CANCELLED && t.cancellationType === CancellationType.CHARGEABLE,
+      ).length,
+      corporateTrips: trips.filter((t) => t.bookingCategory === 'CORPORATE').length,
+      personalTrips: trips.filter((t) => t.bookingCategory === 'PERSONAL').length,
+      totalWaitingCharges: trips.reduce((acc, t) => acc + (t.waitingCharges || 0), 0),
+    };
+
+    return { summary, trips };
+  }
+
 
   async findTripById(id: string) {
     const trip = await this.tripModel.findByPk(id, {
