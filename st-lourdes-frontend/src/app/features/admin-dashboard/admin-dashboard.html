@@ -3,16 +3,18 @@
   <div class="card card-classic p-4 mb-4 border-start border-4 border-warning">
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
-        <h2 class="brand-serif h4 text-stl-navy mb-1">Transport Control & Fleet Master</h2>
+        <h2 class="brand-serif h4 text-stl-navy mb-1">Transport Control & Dispatch Console</h2>
         <p class="text-muted small mb-0">
-          Welcome, {{ auth.currentUser()?.name }} — Manage AC/Non-AC vehicles, drivers, employees,
-          and service packages.
+          Welcome, {{ auth.currentUser()?.name }} — Assign vehicles & drivers, monitor trips, and
+          manage fleet.
         </p>
       </div>
-      <div class="d-flex gap-2">
+      <div class="d-flex gap-2 flex-wrap">
+        <span class="badge bg-warning text-dark px-3 py-2"
+          >{{ pendingTripsCount() }} Pending Dispatch</span
+        >
         <span class="badge bg-stl-navy px-3 py-2">{{ vehicles().length }} Vehicles</span>
         <span class="badge bg-success px-3 py-2">{{ driverCount() }} Drivers</span>
-        <span class="badge bg-primary px-3 py-2">{{ employeeCount() }} Employees</span>
       </div>
     </div>
   </div>
@@ -31,7 +33,27 @@
   }
 
   <!-- Navigation Tabs -->
-  <ul class="nav nav-pills mb-4 gap-2">
+  <ul class="nav nav-pills mb-4 gap-2 flex-wrap">
+    <li class="nav-item">
+      <button
+        class="nav-link"
+        [class.active]="activeTab() === 'DISPATCH'"
+        [class.bg-stl-navy]="activeTab() === 'DISPATCH'"
+        (click)="activeTab.set('DISPATCH')"
+      >
+        <i class="bi bi-send-check-fill me-1"></i> Trip Dispatch ({{ trips().length }})
+      </button>
+    </li>
+    <li class="nav-item">
+      <button
+        class="nav-link"
+        [class.active]="activeTab() === 'REPORTS'"
+        [class.bg-stl-navy]="activeTab() === 'REPORTS'"
+        (click)="openReportsTab()"
+      >
+        <i class="bi bi-file-earmark-spreadsheet-fill me-1"></i> Monthly Reports
+      </button>
+    </li>
     <li class="nav-item">
       <button
         class="nav-link"
@@ -39,7 +61,7 @@
         [class.bg-stl-navy]="activeTab() === 'FLEET'"
         (click)="activeTab.set('FLEET')"
       >
-        <i class="bi bi-car-front-fill me-1"></i> Fleet Vehicles (AC / Non-AC)
+        <i class="bi bi-car-front-fill me-1"></i> Fleet Vehicles
       </button>
     </li>
     <li class="nav-item">
@@ -64,7 +86,361 @@
     </li>
   </ul>
 
-  <!-- TAB 1: FLEET VEHICLES -->
+  <!-- TAB 1: TRIP DISPATCH & ASSIGNMENT -->
+  @if (activeTab() === 'DISPATCH') {
+    <div class="card card-classic p-4">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <h5 class="brand-serif text-stl-navy mb-0">Trip Requests & Cab Assignment</h5>
+        <div class="btn-group btn-group-sm">
+          <button
+            class="btn"
+            [class.btn-dark]="tripFilter() === 'ALL'"
+            [class.btn-outline-dark]="tripFilter() !== 'ALL'"
+            (click)="tripFilter.set('ALL')"
+          >
+            All
+          </button>
+          <button
+            class="btn"
+            [class.btn-warning]="tripFilter() === 'PENDING'"
+            [class.btn-outline-warning]="tripFilter() !== 'PENDING'"
+            (click)="tripFilter.set('PENDING')"
+          >
+            Pending
+          </button>
+          <button
+            class="btn"
+            [class.btn-primary]="tripFilter() === 'ASSIGNED'"
+            [class.btn-outline-primary]="tripFilter() !== 'ASSIGNED'"
+            (click)="tripFilter.set('ASSIGNED')"
+          >
+            Assigned
+          </button>
+          <button
+            class="btn"
+            [class.btn-success]="tripFilter() === 'COMPLETED'"
+            [class.btn-outline-success]="tripFilter() !== 'COMPLETED'"
+            (click)="tripFilter.set('COMPLETED')"
+          >
+            Completed
+          </button>
+          <button
+            class="btn"
+            [class.btn-danger]="tripFilter() === 'CANCELLED'"
+            [class.btn-outline-danger]="tripFilter() !== 'CANCELLED'"
+            (click)="tripFilter.set('CANCELLED')"
+          >
+            Cancelled
+          </button>
+        </div>
+      </div>
+
+      <!-- Inline Smart Assignment Drawer -->
+      @if (selectedTripForAssign(); as target) {
+        <div class="p-4 mb-4 rounded-3 border border-2 border-warning bg-light">
+          <div class="d-flex justify-content-between align-items-start mb-3">
+            <div>
+              <span class="badge bg-warning text-dark mb-1">ASSIGNING RESOURCES</span>
+              <h6 class="fw-bold text-stl-navy mb-0">
+                {{ target.tripCode }} — {{ target.employee?.name }} ({{
+                  target.employee?.employeeId
+                }})
+              </h6>
+              <small class="text-muted">
+                Requires: <strong>{{ target.requestedCategory?.name }}</strong> •
+                <strong>{{ target.requestedAcType }}</strong> •
+                <strong>{{ target.passengerCount }} Passengers</strong> • Pickup:
+                {{ target.pickupTime | date: 'dd MMM, hh:mm a' }}
+              </small>
+            </div>
+            <button class="btn btn-sm btn-outline-secondary" (click)="closeAssignPanel()">
+              <i class="bi bi-x-lg"></i>
+            </button>
+          </div>
+
+          @if (loadingResources()) {
+            <div class="text-muted small py-2">
+              <span class="spinner-border spinner-border-sm me-2"></span> Checking conflict-free
+              vehicles and drivers...
+            </div>
+          } @else {
+            <form [formGroup]="assignForm" (ngSubmit)="submitAssignment()">
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label class="form-label small fw-semibold">
+                    Select Available Vehicle ({{ availableVehicles().length }} matching)
+                  </label>
+                  <select class="form-select" formControlName="vehicleId">
+                    <option value="" disabled>Choose vehicle (Name & Reg. No.)...</option>
+                    @for (v of availableVehicles(); track v.id) {
+                      <option [value]="v.id">
+                        {{ v.vehicleName }} ({{ v.vehicleNo }}) — {{ v.category?.name }} [{{
+                          v.acType
+                        }}]
+                      </option>
+                    }
+                  </select>
+                  @if (availableVehicles().length === 0) {
+                    <small class="text-danger">
+                      No conflict-free {{ target.requestedAcType }} vehicles with &ge;{{
+                        target.passengerCount
+                      }}
+                      seats available.
+                    </small>
+                  }
+                </div>
+
+                <div class="col-md-6">
+                  <label class="form-label small fw-semibold">
+                    Select On-Duty Driver ({{ availableDrivers().length }} available)
+                  </label>
+                  <select class="form-select" formControlName="driverId">
+                    <option value="" disabled>Choose driver (Name, License & Mobile)...</option>
+                    @for (d of availableDrivers(); track d.id) {
+                      <option [value]="d.id">
+                        {{ d.name }} • Lic: {{ d.licenseNo }} • Ph: {{ d.mobile }}
+                      </option>
+                    }
+                  </select>
+                  @if (availableDrivers().length === 0) {
+                    <small class="text-danger"
+                      >No conflict-free On-Duty drivers available for this time slot.</small
+                    >
+                  }
+                </div>
+              </div>
+
+              <div class="mt-3 d-flex justify-content-end gap-2">
+                <button
+                  type="button"
+                  class="btn btn-outline-secondary btn-sm"
+                  (click)="closeAssignPanel()"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  class="btn btn-stl-primary btn-sm px-4"
+                  [disabled]="assignForm.invalid || assigning()"
+                >
+                  @if (assigning()) {
+                    <span class="spinner-border spinner-border-sm me-1"></span> Assigning...
+                  } @else {
+                    <i class="bi bi-check2-circle me-1"></i> Confirm Assignment & Generate OTP
+                  }
+                </button>
+              </div>
+            </form>
+          }
+        </div>
+      }
+
+      <!-- Trips Table -->
+      @if (filteredTrips().length === 0) {
+        <p class="text-muted small mb-0">No trips match the selected filter.</p>
+      } @else {
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light small text-uppercase">
+              <tr>
+                <th>Trip & Employee</th>
+                <th>Pickup & Drop</th>
+                <th>Requirement</th>
+                <th>Assigned Vehicle & Driver</th>
+                <th>Status</th>
+                <th class="text-end">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (t of filteredTrips(); track t.id) {
+                <tr>
+                  <td class="small">
+                    <div class="fw-bold font-monospace text-stl-navy">{{ t.tripCode }}</div>
+                    <div class="fw-semibold">{{ t.employee?.name }}</div>
+                    <div class="text-muted">
+                      {{ t.employee?.employeeId }} • {{ t.employee?.mobile }}
+                    </div>
+                    <span class="badge bg-light text-dark border mt-1">{{
+                      t.bookingCategory
+                    }}</span>
+                  </td>
+                  <td class="small">
+                    <div class="fw-semibold text-stl-navy">
+                      {{ t.pickupTime | date: 'dd MMM yyyy, hh:mm a' }}
+                    </div>
+                    <div class="text-success">
+                      <i class="bi bi-record-circle me-1"></i>{{ t.pickupAddress }}
+                    </div>
+                    <div class="text-danger">
+                      <i class="bi bi-geo-alt-fill me-1"></i>{{ t.dropAddress }}
+                    </div>
+                    <small class="text-muted">{{ t.serviceType?.name }}</small>
+                  </td>
+                  <td class="small">
+                    <div class="fw-semibold">{{ t.requestedCategory?.name }}</div>
+                    <span class="badge bg-info-subtle text-info-emphasis border">{{
+                      t.requestedAcType
+                    }}</span>
+                    <span class="ms-1 text-muted">{{ t.passengerCount }} Pax</span>
+                  </td>
+                  <td class="small">
+                    @if (t.vehicle && t.driver) {
+                      <div class="fw-semibold text-stl-navy">
+                        {{ t.vehicle.vehicleName }} ({{ t.vehicle.vehicleNo }})
+                      </div>
+                      <div>Driver: {{ t.driver.name }} ({{ t.driver.mobile }})</div>
+                      <div class="text-muted" style="font-size: 0.75rem">
+                        Lic: {{ t.driver.licenseNo }}
+                      </div>
+                      @if (t.startOtp) {
+                        <span class="badge bg-warning text-dark font-monospace mt-1"
+                          >OTP: {{ t.startOtp }}</span
+                        >
+                      }
+                    } @else {
+                      <span class="text-muted fst-italic">Unassigned</span>
+                    }
+                  </td>
+                  <td>
+                    <span
+                      class="badge"
+                      [class.bg-warning]="t.status === 'PENDING'"
+                      [class.text-dark]="t.status === 'PENDING'"
+                      [class.bg-primary]="
+                        t.status === 'ASSIGNED' ||
+                        t.status === 'DRIVER_ARRIVED' ||
+                        t.status === 'IN_PROGRESS'
+                      "
+                      [class.bg-success]="t.status === 'COMPLETED'"
+                      [class.bg-danger]="t.status === 'CANCELLED'"
+                    >
+                      {{ t.status }}
+                    </span>
+                    @if (t.status === 'CANCELLED' && t.cancellationType) {
+                      <div
+                        class="small mt-1 fw-semibold"
+                        [class.text-danger]="t.cancellationType === 'CHARGEABLE'"
+                        [class.text-success]="t.cancellationType === 'FREE'"
+                      >
+                        {{ t.cancellationType }}
+                      </div>
+                    }
+                  </td>
+                  <td class="text-end">
+                    @if (t.status === 'PENDING' || t.status === 'ASSIGNED') {
+                      <button class="btn btn-sm btn-stl-primary" (click)="openAssignPanel(t)">
+                        {{ t.status === 'PENDING' ? 'Assign Cab' : 'Reassign' }}
+                      </button>
+                    } @else {
+                      <span class="text-muted small">—</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- TAB 2: MONTHLY REPORTS & CSV EXPORT -->
+  @if (activeTab() === 'REPORTS') {
+    <div class="card card-classic p-4">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+        <div>
+          <h5 class="brand-serif text-stl-navy mb-1">Monthly Trip & Billing Audit Report</h5>
+          <p class="text-muted small mb-0">
+            Current month summary of completed trips, chargeable cancellations, and waiting charges.
+          </p>
+        </div>
+        <button
+          class="btn btn-stl-gold btn-sm"
+          (click)="exportReportCsv()"
+          [disabled]="!monthlyReport()"
+        >
+          <i class="bi bi-download me-1"></i> Export Excel / CSV
+        </button>
+      </div>
+
+      @if (monthlyReport(); as rep) {
+        <div class="row g-3 mb-4">
+          <div class="col-6 col-md-3">
+            <div class="p-3 rounded-3 border bg-light">
+              <div class="small text-muted">Total Bookings</div>
+              <div class="h4 fw-bold text-stl-navy mb-0">{{ rep.summary.totalTrips }}</div>
+              <small class="text-muted"
+                >Corp: {{ rep.summary.corporateTrips }} | Pers:
+                {{ rep.summary.personalTrips }}</small
+              >
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="p-3 rounded-3 border bg-light">
+              <div class="small text-muted">Completed Rides</div>
+              <div class="h4 fw-bold text-success mb-0">{{ rep.summary.completedTrips }}</div>
+              <small class="text-muted"
+                >Active/Pending: {{ rep.summary.assignedTrips + rep.summary.pendingTrips }}</small
+              >
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="p-3 rounded-3 border bg-light">
+              <div class="small text-muted">Cancellations</div>
+              <div class="h4 fw-bold text-danger mb-0">
+                {{ rep.summary.chargeableCancellations }} Chargeable
+              </div>
+              <small class="text-success"
+                >{{ rep.summary.freeCancellations }} Free Quota Used</small
+              >
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="p-3 rounded-3 border bg-light">
+              <div class="small text-muted">Waiting Charges</div>
+              <div class="h4 fw-bold text-stl-navy mb-0">
+                ₹{{ rep.summary.totalWaitingCharges }}
+              </div>
+              <small class="text-muted">Auto-calculated from delays</small>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="table table-sm table-bordered align-middle mb-0">
+            <thead class="table-light small">
+              <tr>
+                <th>Trip Code</th>
+                <th>Date</th>
+                <th>Employee (Dept)</th>
+                <th>Category</th>
+                <th>Vehicle / Driver</th>
+                <th>Status</th>
+                <th>Cancel Type</th>
+                <th>Waiting (₹)</th>
+              </tr>
+            </thead>
+            <tbody class="small">
+              @for (rt of rep.trips; track rt.id) {
+                <tr>
+                  <td class="font-monospace">{{ rt.tripCode }}</td>
+                  <td>{{ rt.pickupTime | date: 'dd MMM yyyy' }}</td>
+                  <td>{{ rt.employee?.name }} ({{ rt.employee?.department || '-' }})</td>
+                  <td>{{ rt.bookingCategory }}</td>
+                  <td>{{ rt.vehicle?.vehicleNo || '-' }} / {{ rt.driver?.name || '-' }}</td>
+                  <td>{{ rt.status }}</td>
+                  <td>{{ rt.cancellationType || '-' }}</td>
+                  <td>₹{{ rt.waitingCharges }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- TAB 3: FLEET VEHICLES -->
   @if (activeTab() === 'FLEET') {
     <div class="row g-4">
       <div class="col-lg-4">
@@ -163,9 +539,9 @@
                     </td>
                     <td>
                       @if (v.acType === 'AC') {
-                        <span class="badge bg-info-subtle text-info-emphasis border border-info">
-                          <i class="bi bi-snow me-1"></i>AC
-                        </span>
+                        <span class="badge bg-info-subtle text-info-emphasis border border-info"
+                          ><i class="bi bi-snow me-1"></i>AC</span
+                        >
                       } @else {
                         <span class="badge bg-secondary-subtle text-secondary-emphasis border"
                           >Non-AC</span
@@ -173,11 +549,15 @@
                       }
                     </td>
                     <td>
-                      @if (v.isAvailable) {
-                        <span class="badge bg-success-subtle text-success">Available</span>
-                      } @else {
-                        <span class="badge bg-danger-subtle text-danger">In Maintenance</span>
-                      }
+                      <span
+                        class="badge"
+                        [class.bg-success-subtle]="v.isAvailable"
+                        [class.text-success]="v.isAvailable"
+                        [class.bg-danger-subtle]="!v.isAvailable"
+                        [class.text-danger]="!v.isAvailable"
+                      >
+                        {{ v.isAvailable ? 'Available' : 'In Maintenance' }}
+                      </span>
                     </td>
                     <td class="text-end">
                       <button
@@ -197,7 +577,7 @@
     </div>
   }
 
-  <!-- TAB 2: EMPLOYEES & DRIVERS -->
+  <!-- TAB 4: EMPLOYEES & DRIVERS -->
   @if (activeTab() === 'USERS') {
     <div class="row g-4">
       <div class="col-lg-4">
@@ -354,7 +734,7 @@
     </div>
   }
 
-  <!-- TAB 3: TRAVEL SERVICES -->
+  <!-- TAB 5: TRAVEL SERVICES -->
   @if (activeTab() === 'SERVICES') {
     <div class="row g-4">
       <div class="col-lg-4">
