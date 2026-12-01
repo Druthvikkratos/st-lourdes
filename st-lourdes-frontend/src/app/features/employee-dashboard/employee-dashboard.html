@@ -174,7 +174,8 @@
                   type="text"
                   class="form-control"
                   formControlName="pickupAddress"
-                  placeholder="Type area, landmark or office address (min 3 letters)..."
+                  placeholder="Type area, landmark or click on the map..."
+                  (focus)="mapClickTarget.set('PICKUP')"
                   (input)="onSearchLocation('PICKUP', $any($event.target).value)"
                 />
                 @if (pickupSuggestions().length > 0) {
@@ -199,7 +200,8 @@
                   type="text"
                   class="form-control"
                   formControlName="dropAddress"
-                  placeholder="Type destination address..."
+                  placeholder="Type destination address or click on the map..."
+                  (focus)="mapClickTarget.set('DROP')"
                   (input)="onSearchLocation('DROP', $any($event.target).value)"
                 />
                 @if (dropSuggestions().length > 0) {
@@ -268,13 +270,38 @@
       <div class="col-lg-5">
         <div class="card card-classic p-3 h-100">
           <div class="d-flex justify-content-between align-items-center mb-2">
-            <h6 class="brand-serif text-stl-navy mb-0">Route Preview (OpenStreetMap)</h6>
-            <span class="badge bg-light text-muted border">Free Map Mode</span>
+            <h6 class="brand-serif text-stl-navy mb-0">Route Preview (Click Map to Pin)</h6>
+            <div class="btn-group btn-group-sm">
+              <button
+                type="button"
+                class="btn"
+                [class.btn-success]="mapClickTarget() === 'PICKUP'"
+                [class.btn-outline-success]="mapClickTarget() !== 'PICKUP'"
+                (click)="mapClickTarget.set('PICKUP')"
+              >
+                Set Pickup
+              </button>
+              <button
+                type="button"
+                class="btn"
+                [class.btn-danger]="mapClickTarget() === 'DROP'"
+                [class.btn-outline-danger]="mapClickTarget() !== 'DROP'"
+                (click)="mapClickTarget.set('DROP')"
+              >
+                Set Drop
+              </button>
+            </div>
           </div>
           <p class="text-muted small mb-2">
-            Select a suggestion from Pickup or Drop to pin coordinates on the map.
+            Search an address or click directly on the map to pin your
+            <strong>{{ mapClickTarget() === 'PICKUP' ? 'Pickup (Green)' : 'Drop (Red)' }}</strong>
+            location.
           </p>
-          <div #mapContainer class="rounded-3 border" style="height: 380px; width: 100%"></div>
+          <div
+            #mapContainer
+            class="rounded-3 border"
+            style="height: 380px; width: 100%; cursor: crosshair"
+          ></div>
         </div>
       </div>
     </div>
@@ -361,7 +388,6 @@
   <!-- TAB 3: DEDICATED CANCELLATION TAB -->
   @if (activeTab() === 'CANCELLATIONS') {
     <div class="row g-4">
-      <!-- Cancellable Upcoming Trips -->
       <div class="col-12">
         <div class="card card-classic p-4">
           <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
@@ -425,7 +451,6 @@
             </div>
           }
 
-          <!-- Inline Cancellation Reason Confirmation Box -->
           @if (tripToCancel(); as target) {
             <div class="mt-4 p-3 rounded-3 border border-danger bg-danger-subtle">
               <h6 class="fw-bold text-danger mb-2">
@@ -459,7 +484,6 @@
         </div>
       </div>
 
-      <!-- Cancellation History Audit -->
       <div class="col-12">
         <div class="card card-classic p-4">
           <h5 class="brand-serif text-stl-navy mb-3">Cancellation History</h5>

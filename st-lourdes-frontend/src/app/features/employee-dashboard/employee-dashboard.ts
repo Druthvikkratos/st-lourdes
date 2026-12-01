@@ -17,7 +17,7 @@ import { CancellationStats, Trip } from '../../core/models/trip.model';
 })
 export class EmployeeDashboard {
   auth = inject(AuthService);
-  private masterApi = inject(AdminMasterService)
+  private masterApi = inject(AdminMasterService);
   private tripsApi = inject(TripService);
   private locationApi = inject(LocationService);
   private fb = inject(FormBuilder);
@@ -27,8 +27,8 @@ export class EmployeeDashboard {
   private pickupMarker?: L.CircleMarker;
   private dropMarker?: L.CircleMarker;
 
-  activeTab = signal<'BOOK' | 'MY_TRIPS' | 'CANCELLATIONS'>('BOOK')
-  services = signal<ServiceType[]>([])
+  activeTab = signal<'BOOK' | 'MY_TRIPS' | 'CANCELLATIONS'>('BOOK');
+  services = signal<ServiceType[]>([]);
   categories = signal<VehicleCategory[]>([]);
   myTrips = signal<Trip[]>([]);
   cancelStats = signal<CancellationStats | null>(null);
@@ -37,6 +37,7 @@ export class EmployeeDashboard {
   dropSuggestions = signal<LocationSuggestion[]>([]);
   pickupCoords = signal<{ lat: number; lng: number } | null>(null);
   dropCoords = signal<{ lat: number; lng: number } | null>(null);
+  mapClickTarget = signal<'PICKUP' | 'DROP'>('PICKUP');
 
   tripToCancel = signal<Trip | null>(null);
   cancelReason = signal('');
@@ -51,7 +52,6 @@ export class EmployeeDashboard {
   cancellableTrips = computed(() =>
     this.myTrips().filter((t) => t.status === 'PENDING' || t.status === 'ASSIGNED'),
   );
-
   cancelledTrips = computed(() => this.myTrips().filter((t) => t.status === 'CANCELLED'));
 
   eligibleCategories = computed(() => {
@@ -101,6 +101,13 @@ export class EmployeeDashboard {
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap contributors',
     }).addTo(this.map);
+    this.map.on('click', (e: L.LeafletMouseEvent) => {
+      const { lat, lng } = e.latlng;
+      const target = this.mapClickTarget();
+      this.locationApi.reverseGeocode(lat, lng).subscribe((address) => {
+        this.selectSuggestion(target, { label: address, lat, lng });
+      });
+    });
   }
 
   refreshTripsAndStats() {
@@ -122,31 +129,31 @@ export class EmployeeDashboard {
     });
   }
 
-  selectSuggestion(type: 'PICKUP' | 'DROP', sug: LocationSuggestion){
-    if(type === 'PICKUP'){
-      this.bookingForm.controls.pickupAddress.setValue(sug.label)
-      this.pickupCoords.set({lat: sug.lat, lng: sug.lng})
-      this.pickupSuggestions.set([])
-      if(this.map && sug.lat && sug.lng){
-        this.pickupMarker?.remove()
+  selectSuggestion(type: 'PICKUP' | 'DROP', sug: LocationSuggestion) {
+    if (type === 'PICKUP') {
+      this.bookingForm.controls.pickupAddress.setValue(sug.label);
+      this.pickupCoords.set({ lat: sug.lat, lng: sug.lng });
+      this.pickupSuggestions.set([]);
+      if (this.map && sug.lat && sug.lng) {
+        this.pickupMarker?.remove();
         this.pickupMarker = L.circleMarker([sug.lat, sug.lng], { color: '#15803d', radius: 8 })
           .addTo(this.map)
           .bindPopup('Pickup: ' + sug.label)
           .openPopup();
-        this.map.setView([sug.lat, sug.lng], 14)
-      } else {
-        this.bookingForm.controls.dropAddress.setValue(sug.label)
-        this.dropCoords.set({lat: sug.lat, lng: sug.lng})
-        this.dropSuggestions.set([])
-        if(this.map && sug.lat && sug.lng){
-          this.dropMarker?.remove()
-          this.dropMarker = L.circleMarker([sug.lat, sug.lng], { color: '#dc2626', radius: 8 })
-            .addTo(this.map)
-            .bindPopup('Drop: ' + sug.label)
-            .openPopup()
-          this.map.setView
-        }
-      
+        this.map.setView([sug.lat, sug.lng], 14);
+      }
+      this.mapClickTarget.set('DROP');
+    } else {
+      this.bookingForm.controls.dropAddress.setValue(sug.label);
+      this.dropCoords.set({ lat: sug.lat, lng: sug.lng });
+      this.dropSuggestions.set([]);
+      if (this.map && sug.lat && sug.lng) {
+        this.dropMarker?.remove();
+        this.dropMarker = L.circleMarker([sug.lat, sug.lng], { color: '#dc2626', radius: 8 })
+          .addTo(this.map)
+          .bindPopup('Drop: ' + sug.label)
+          .openPopup();
+        this.map.setView([sug.lat, sug.lng], 14);
       }
     }
   }
@@ -208,7 +215,9 @@ export class EmployeeDashboard {
 
     this.tripsApi.cancelTrip(target.id, this.cancelReason()).subscribe({
       next: (res) => {
-        this.toastMsg.set(`${target.tripCode} cancelled (${res.cancellationType}). ${res.policyNote}`);
+        this.toastMsg.set(
+          `${target.tripCode} cancelled (${res.cancellationType}). ${res.policyNote}`,
+        );
         this.tripToCancel.set(null);
         this.cancelReason.set('');
         this.refreshTripsAndStats();
