@@ -1,10 +1,11 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
-import { ServiceType } from '../database/models/service-type.model';
-import { VehicleCategory } from '../database/models/vehicle-category.model';
-import { Vehicle } from '../database/models/vehicle.model';
-import { CreateServiceDto } from './dto/create-service.dto';
-import { CreateVehicleDto } from './dto/create-vehicle.dto';
+import { ServiceType } from '../../database/models/service-type.model';
+import { VehicleCategory } from '../../database/models/vehicle-category.model';
+import { Vehicle } from '../../database/models/vehicle.model';
+import { CreateServiceDto } from '../dto/create-service.dto';
+import { CreateVehicleDto } from '../dto/create-vehicle.dto';
+
 
 
 @Injectable()

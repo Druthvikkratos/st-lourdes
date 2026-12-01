@@ -1,11 +1,11 @@
 import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
-import { Roles } from '../common/decorators/roles.decorator';
-import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../common/guards/roles.guard';
-import { UserRole } from '../database/models/enums';
-import { CreateServiceDto } from './dto/create-service.dto';
-import { CreateVehicleDto } from './dto/create-vehicle.dto';
 import { FleetService } from './fleet-service.service';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { UserRole } from '../../database/models/enums';
+import { CreateServiceDto } from '../dto/create-service.dto';
+import { CreateVehicleDto } from '../dto/create-vehicle.dto';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('fleet')
