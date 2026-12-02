@@ -17,6 +17,7 @@ import { TripStatus, UserRole } from '../../database/models/enums';
 import { CancelTripDto } from '../dto/cancel-trip.dto';
 import { CreateTripDto } from '../dto/create-trip.dto';
 import { AssignTripDto } from '../dto/assign-trip.dto';
+import { VerifyOtpDto } from '../dto/verify-otp.dto';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('trips')
@@ -79,5 +80,33 @@ export class TripsController {
   @Patch('admin/:id/assign')
   assignTrip(@Param('id') id: string, @Body() dto: AssignTripDto) {
     return this.tripsService.assignTrip(id, dto);
+  }
+
+  @Roles(UserRole.DRIVER)
+  @Get('driver/my-trips')
+  getDriverTrips(@CurrentUser() user: any) {
+    return this.tripsService.getDriverTrips(user.id);
+  }
+
+  @Roles(UserRole.DRIVER)
+  @Patch('driver/:id/arrived')
+  markArrived(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.tripsService.markDriverArrived(id, user.id);
+  }
+
+  @Roles(UserRole.DRIVER)
+  @Patch('driver/:id/start')
+  verifyOtpAndStart(
+    @Param('id') id: string,
+    @CurrentUser() user: any,
+    @Body() dto: VerifyOtpDto,
+  ) {
+    return this.tripsService.verifyOtpAndStartTrip(id, user.id, dto.otp);
+  }
+
+  @Roles(UserRole.DRIVER)
+  @Patch('driver/:id/complete')
+  completeTrip(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.tripsService.completeTrip(id, user.id);
   }
 }

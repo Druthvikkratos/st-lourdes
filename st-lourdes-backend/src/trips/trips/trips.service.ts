@@ -8,7 +8,11 @@ import { InjectModel } from '@nestjs/sequelize';
 import { ServiceType } from '../../database/models/service-type.model';
 import { Trip } from '../../database/models/trip.model';
 import { VehicleCategory } from '../../database/models/vehicle-category.model';
-import { CancellationType, TripStatus, UserRole } from '../../database/models/enums';
+import {
+  CancellationType,
+  TripStatus,
+  UserRole,
+} from '../../database/models/enums';
 import { CreateTripDto } from '../dto/create-trip.dto';
 import { Vehicle } from '../../database/models/vehicle.model';
 import { User } from '../../database/models/user.model';
@@ -205,11 +209,26 @@ export class TripsService {
     return this.tripModel.findAll({
       where: status ? { status } : undefined,
       include: [
-        { model: User, as: 'employee', attributes: ['id', 'name', 'email', 'mobile', 'employeeId', 'department'] },
+        {
+          model: User,
+          as: 'employee',
+          attributes: [
+            'id',
+            'name',
+            'email',
+            'mobile',
+            'employeeId',
+            'department',
+          ],
+        },
         { model: ServiceType },
         { model: VehicleCategory },
         { model: Vehicle, include: [VehicleCategory] },
-        { model: User, as: 'driver', attributes: ['id', 'name', 'mobile', 'licenseNo', 'isOnDuty'] },
+        {
+          model: User,
+          as: 'driver',
+          attributes: ['id', 'name', 'mobile', 'licenseNo', 'isOnDuty'],
+        },
       ],
       order: [['pickupTime', 'ASC']],
     });
@@ -229,15 +248,21 @@ export class TripsService {
       attributes: ['vehicleId', 'driverId'],
     });
 
-    const busyVehicleIds = overlappingTrips.map((t) => t.vehicleId).filter(Boolean) as string[];
-    const busyDriverIds = overlappingTrips.map((t) => t.driverId).filter(Boolean) as string[];
+    const busyVehicleIds = overlappingTrips
+      .map((t) => t.vehicleId)
+      .filter(Boolean) as string[];
+    const busyDriverIds = overlappingTrips
+      .map((t) => t.driverId)
+      .filter(Boolean) as string[];
 
     // Filter vehicles: available, matching AC/Non-AC, enough seats, and not busy in time window
     const allAvailableVehicles = await this.vehicleModel.findAll({
       where: {
         isAvailable: true,
         acType: trip.requestedAcType,
-        ...(busyVehicleIds.length > 0 ? { id: { [Op.notIn]: busyVehicleIds } } : {}),
+        ...(busyVehicleIds.length > 0
+          ? { id: { [Op.notIn]: busyVehicleIds } }
+          : {}),
       },
       include: [
         {
@@ -252,7 +277,10 @@ export class TripsService {
     const sortedVehicles = allAvailableVehicles.sort((a, b) => {
       const aExact = a.categoryId === trip.requestedCategoryId ? 0 : 1;
       const bExact = b.categoryId === trip.requestedCategoryId ? 0 : 1;
-      return aExact - bExact || (a.category?.seatCapacity || 0) - (b.category?.seatCapacity || 0);
+      return (
+        aExact - bExact ||
+        (a.category?.seatCapacity || 0) - (b.category?.seatCapacity || 0)
+      );
     });
 
     // Filter drivers: active, on duty, and not busy in time window
@@ -261,7 +289,9 @@ export class TripsService {
         role: UserRole.DRIVER,
         isActive: true,
         isOnDuty: true,
-        ...(busyDriverIds.length > 0 ? { id: { [Op.notIn]: busyDriverIds } } : {}),
+        ...(busyDriverIds.length > 0
+          ? { id: { [Op.notIn]: busyDriverIds } }
+          : {}),
       },
       attributes: ['id', 'name', 'mobile', 'licenseNo', 'isOnDuty'],
       order: [['name', 'ASC']],
@@ -277,10 +307,14 @@ export class TripsService {
   async assignTrip(tripId: string, dto: AssignTripDto) {
     const trip = await this.findTripById(tripId);
     if (![TripStatus.PENDING, TripStatus.ASSIGNED].includes(trip.status)) {
-      throw new BadRequestException(`Cannot assign resources to a trip in ${trip.status} status`);
+      throw new BadRequestException(
+        `Cannot assign resources to a trip in ${trip.status} status`,
+      );
     }
 
-    const vehicle = await this.vehicleModel.findByPk(dto.vehicleId, { include: [VehicleCategory] });
+    const vehicle = await this.vehicleModel.findByPk(dto.vehicleId, {
+      include: [VehicleCategory],
+    });
     if (!vehicle || !vehicle.isAvailable) {
       throw new BadRequestException('Selected vehicle is not available');
     }
@@ -291,7 +325,12 @@ export class TripsService {
     }
 
     const driver = await this.userModel.findByPk(dto.driverId);
-    if (!driver || driver.role !== UserRole.DRIVER || !driver.isActive || !driver.isOnDuty) {
+    if (
+      !driver ||
+      driver.role !== UserRole.DRIVER ||
+      !driver.isActive ||
+      !driver.isOnDuty
+    ) {
       throw new BadRequestException('Selected driver is inactive or off duty');
     }
 
@@ -313,7 +352,8 @@ export class TripsService {
     }
 
     // Generate 4-digit OTP (keep existing OTP if reassigning)
-    const startOtp = trip.startOtp || String(Math.floor(1000 + Math.random() * 9000));
+    const startOtp =
+      trip.startOtp || String(Math.floor(1000 + Math.random() * 9000));
 
     trip.vehicleId = vehicle.id;
     trip.driverId = driver.id;
@@ -338,7 +378,11 @@ export class TripsService {
         pickupTime: { [Op.between]: [start, end] },
       },
       include: [
-        { model: User, as: 'employee', attributes: ['id', 'name', 'employeeId', 'department'] },
+        {
+          model: User,
+          as: 'employee',
+          attributes: ['id', 'name', 'employeeId', 'department'],
+        },
         { model: ServiceType },
         { model: VehicleCategory },
         { model: Vehicle },
@@ -349,25 +393,141 @@ export class TripsService {
 
     const summary = {
       totalTrips: trips.length,
-      completedTrips: trips.filter((t) => t.status === TripStatus.COMPLETED).length,
+      completedTrips: trips.filter((t) => t.status === TripStatus.COMPLETED)
+        .length,
       pendingTrips: trips.filter((t) => t.status === TripStatus.PENDING).length,
       assignedTrips: trips.filter((t) =>
-        [TripStatus.ASSIGNED, TripStatus.DRIVER_ARRIVED, TripStatus.IN_PROGRESS].includes(t.status),
+        [
+          TripStatus.ASSIGNED,
+          TripStatus.DRIVER_ARRIVED,
+          TripStatus.IN_PROGRESS,
+        ].includes(t.status),
       ).length,
       freeCancellations: trips.filter(
-        (t) => t.status === TripStatus.CANCELLED && t.cancellationType === CancellationType.FREE,
+        (t) =>
+          t.status === TripStatus.CANCELLED &&
+          t.cancellationType === CancellationType.FREE,
       ).length,
       chargeableCancellations: trips.filter(
-        (t) => t.status === TripStatus.CANCELLED && t.cancellationType === CancellationType.CHARGEABLE,
+        (t) =>
+          t.status === TripStatus.CANCELLED &&
+          t.cancellationType === CancellationType.CHARGEABLE,
       ).length,
-      corporateTrips: trips.filter((t) => t.bookingCategory === 'CORPORATE').length,
-      personalTrips: trips.filter((t) => t.bookingCategory === 'PERSONAL').length,
-      totalWaitingCharges: trips.reduce((acc, t) => acc + (t.waitingCharges || 0), 0),
+      corporateTrips: trips.filter((t) => t.bookingCategory === 'CORPORATE')
+        .length,
+      personalTrips: trips.filter((t) => t.bookingCategory === 'PERSONAL')
+        .length,
+      totalWaitingCharges: trips.reduce(
+        (acc, t) => acc + (t.waitingCharges || 0),
+        0,
+      ),
     };
 
     return { summary, trips };
   }
 
+  async getDriverTrips(driverId: string) {
+    return this.tripModel.findAll({
+      where: { driverId },
+      include: [
+        {
+          model: User,
+          as: 'employee',
+          attributes: ['id', 'name', 'mobile', 'employeeId', 'department'],
+        },
+        { model: ServiceType },
+        { model: VehicleCategory },
+        { model: Vehicle, include: [VehicleCategory] },
+      ],
+      order: [['pickupTime', 'ASC']],
+    });
+  }
+
+  async markDriverArrived(tripId: string, driverId: string) {
+    const trip = await this.findTripById(tripId);
+    if (trip.driverId !== driverId) {
+      throw new ForbiddenException('You are not assigned to this trip');
+    }
+    if (trip.status !== TripStatus.ASSIGNED) {
+      throw new BadRequestException(
+        `Cannot mark arrival when trip is ${trip.status}`,
+      );
+    }
+
+    trip.driverArrivedAt = new Date();
+    trip.status = TripStatus.DRIVER_ARRIVED;
+    await trip.save();
+
+    return this.findTripById(trip.id);
+  }
+
+  async verifyOtpAndStartTrip(tripId: string, driverId: string, otp: string) {
+    const trip = await this.findTripById(tripId);
+    if (trip.driverId !== driverId) {
+      throw new ForbiddenException('You are not assigned to this trip');
+    }
+    if (
+      ![TripStatus.ASSIGNED, TripStatus.DRIVER_ARRIVED].includes(trip.status)
+    ) {
+      throw new BadRequestException(
+        `Cannot start trip from ${trip.status} status`,
+      );
+    }
+
+    if (trip.startOtp !== otp.trim()) {
+      throw new BadRequestException(
+        'Invalid 4-digit OTP. Please confirm the code with the passenger.',
+      );
+    }
+
+    const now = new Date();
+    let waitingMinutes = 0;
+    let waitingCharges = 0;
+
+    // Calculate waiting minutes & charges if driver marked arrival earlier
+    if (trip.driverArrivedAt) {
+      const diffMs = now.getTime() - new Date(trip.driverArrivedAt).getTime();
+      const totalWaitMins = Math.max(0, Math.floor(diffMs / 60000));
+      const freeMins =
+        trip.vehicle?.category?.freeWaitingMins ??
+        trip.requestedCategory?.freeWaitingMins ??
+        15;
+      const ratePerMin =
+        trip.vehicle?.category?.waitingChargePerMin ??
+        trip.requestedCategory?.waitingChargePerMin ??
+        2;
+
+      const chargeableMins = Math.max(0, totalWaitMins - freeMins);
+      waitingMinutes = totalWaitMins;
+      waitingCharges = Number((chargeableMins * ratePerMin).toFixed(2));
+    }
+
+    trip.tripStartedAt = now;
+    trip.waitingMinutes = waitingMinutes;
+    trip.waitingCharges = waitingCharges;
+    trip.status = TripStatus.IN_PROGRESS;
+    await trip.save();
+
+    return this.findTripById(trip.id);
+  }
+
+  async completeTrip(tripId: string, driverId: string) {
+    const trip = await this.findTripById(tripId);
+    if (trip.driverId !== driverId) {
+      throw new ForbiddenException('You are not assigned to this trip');
+    }
+    if (trip.status !== TripStatus.IN_PROGRESS) {
+      throw new BadRequestException(
+        'Only an IN_PROGRESS trip can be marked as completed',
+      );
+    }
+
+    trip.tripCompletedAt = new Date();
+    trip.status = TripStatus.COMPLETED;
+    await trip.save();
+
+    return this.findTripById(trip.id);
+  }
 
   async findTripById(id: string) {
     const trip = await this.tripModel.findByPk(id, {

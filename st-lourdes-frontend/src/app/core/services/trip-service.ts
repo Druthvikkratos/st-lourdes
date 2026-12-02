@@ -73,4 +73,24 @@ export class TripService {
     const q = params.length ? `?${params.join('&')}` : '';
     return this.http.get<MonthlyReportResponse>(`${this.base}/admin/monthly-report${q}`);
   }
+
+  getDriverTrips() {
+    return this.http.get<Trip[]>(`${this.base}/driver/my-trips`);
+  }
+
+  markDriverArrived(tripId: string) {
+    return this.http.patch<Trip>(`${this.base}/driver/${tripId}/arrived`, {});
+  }
+
+  verifyOtpAndStart(tripId: string, otp: string) {
+    return this.http.patch<Trip>(`${this.base}/driver/${tripId}/start`, { otp });
+  }
+
+  completeTrip(tripId: string) {
+    return this.http.patch<Trip>(`${this.base}/driver/${tripId}/complete`, {});
+  }
+
+  toggleDriverDuty(userId: string) {
+    return this.http.patch<User>(`${environment.apiUrl}/users/${userId}/toggle-duty`, {});
+  }
 }

@@ -1,12 +1,119 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { AuthService } from '../../core/services/auth-service';
+import { Trip } from '../../core/models/trip.model';
+import { TripService } from '../../core/services/trip-service';
+import { DatePipe } from '@angular/common';
 
 @Component({
-  imports: [],
+  imports: [DatePipe],
   selector: 'app-driver-dashboard',
   styleUrl: './driver-dashboard.css',
   templateUrl: './driver-dashboard.html',
 })
 export class DriverDashboard {
   auth = inject(AuthService);
+  private tripsApi = inject(TripService);
+
+  activeTab = signal<'ACTIVE' | 'COMPLETED'>('ACTIVE');
+  trips = signal<Trip[]>([]);
+  otpInputs = signal<Record<string, string>>({});
+  busyTripId = signal<string | null>(null);
+  toastMsg = signal('');
+  errorMsg = signal('');
+
+  isOnDuty = computed(() => Boolean(this.auth.currentUser()?.isOnDuty));
+  activeRides = computed(() =>
+    this.trips().filter((t) => ['ASSIGNED', 'DRIVER_ARRIVED', 'IN_PROGRESS'].includes(t.status)),
+  );
+  completedRides = computed(() => this.trips().filter((t) => t.status === 'COMPLETED'));
+
+  ngOnInit() {
+    this.loadMyTrips();
+  }
+
+  loadMyTrips() {
+    this.tripsApi.getDriverTrips().subscribe({
+      next: (res) => this.trips.set(res),
+      error: (err) => this.errorMsg.set(err?.error?.message || 'Unable to load assigned trips'),
+    });
+  }
+
+  toggleDuty() {
+    const user = this.auth.currentUser();
+    if (!user) return;
+    this.tripsApi.toggleDriverDuty(user.id).subscribe({
+      next: (updatedUser) => {
+        const merged = { ...user, isOnDuty: updatedUser.isOnDuty };
+        localStorage.setItem('stl_current_user', JSON.stringify(merged));
+        this.auth.currentUser.set(merged);
+        this.toastMsg.set(
+          `Duty status updated to ${updatedUser.isOnDuty ? 'ON DUTY' : 'OFF DUTY'}.`,
+        );
+      },
+      error: (err) => this.errorMsg.set(err?.error?.message || 'Failed to update duty status'),
+    });
+  }
+
+  getGoogleMapsUrl(address: string, lat?: number | null, lng?: number | null): string {
+    const destination = lat && lng ? `${lat},${lng}` : encodeURIComponent(address);
+    return `https://www.google.com/maps/dir/?api=1&destination=${destination}`;
+  }
+
+  updateOtpInput(tripId: string, val: string) {
+    const clean = val.replace(/\D/g, '').slice(0, 4);
+    this.otpInputs.update((map) => ({ ...map, [tripId]: clean }));
+  }
+
+  onMarkArrived(tripId: string) {
+    this.busyTripId.set(tripId);
+    this.errorMsg.set('');
+    this.tripsApi.markDriverArrived(tripId).subscribe({
+      next: (updated) => {
+        this.busyTripId.set(null);
+        this.trips.update((list) => list.map((t) => (t.id === updated.id ? updated : t)));
+        this.toastMsg.set(`Arrival logged for ${updated.tripCode}. Waiting timer started.`);
+      },
+      error: (err) => {
+        this.busyTripId.set(null);
+        this.errorMsg.set(err?.error?.message || 'Failed to mark arrival');
+      },
+    });
+  }
+
+  onVerifyOtpAndStart(tripId: string) {
+    const otp = this.otpInputs()[tripId] || '';
+    if (otp.length !== 4) return;
+
+    this.busyTripId.set(tripId);
+    this.errorMsg.set('');
+    this.tripsApi.verifyOtpAndStart(tripId, otp).subscribe({
+      next: (updated) => {
+        this.busyTripId.set(null);
+        this.trips.update((list) => list.map((t) => (t.id === updated.id ? updated : t)));
+        this.toastMsg.set(
+          `OTP verified! Trip ${updated.tripCode} started. Waiting time: ${updated.waitingMinutes} mins (₹${updated.waitingCharges}).`,
+        );
+      },
+      error: (err) => {
+        this.busyTripId.set(null);
+        this.errorMsg.set(err?.error?.message || 'Invalid OTP');
+      },
+    });
+  }
+
+  onCompleteTrip(tripId: string) {
+    this.busyTripId.set(tripId);
+    this.errorMsg.set('');
+    this.tripsApi.completeTrip(tripId).subscribe({
+      next: (updated) => {
+        this.busyTripId.set(null);
+        this.trips.update((list) => list.map((t) => (t.id === updated.id ? updated : t)));
+        this.toastMsg.set(`Trip ${updated.tripCode} completed and drop time recorded!`);
+      },
+      error: (err) => {
+        this.busyTripId.set(null);
+        this.errorMsg.set(err?.error?.message || 'Failed to complete trip');
+      },
+    });
+  }
 }
