@@ -39,6 +39,9 @@ export interface Trip {
   driver?: Partial<User> | null;
   startOtp?: string | null;
   status: TripStatus;
+  driverArrivedAt?: string | null;
+  tripStartedAt?: string | null;
+  tripCompletedAt?: string | null;
   waitingMinutes: number;
   waitingCharges: number;
   cancelledAt?: string | null;

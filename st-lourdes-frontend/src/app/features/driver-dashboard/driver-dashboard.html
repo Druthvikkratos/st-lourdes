@@ -1,21 +1,288 @@
 <div class="container py-4">
+  <!-- Driver Header & Live Duty Toggle -->
   <div class="card card-classic p-4 mb-4 border-start border-4 border-success">
-    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
       <div>
-        <h2 class="brand-serif h4 text-stl-navy mb-1">Driver Duty Console</h2>
+        <h2 class="brand-serif h4 text-stl-navy mb-1">Driver Duty & Trip Console</h2>
         <p class="text-muted small mb-0">
-          {{ auth.currentUser()?.name }} • License: {{ auth.currentUser()?.licenseNo }}
+          <strong>{{ auth.currentUser()?.name }}</strong> • License:
+          {{ auth.currentUser()?.licenseNo }} • Mobile: {{ auth.currentUser()?.mobile }}
         </p>
       </div>
-      <span class="badge bg-success px-3 py-2">ON DUTY</span>
+
+      <div class="d-flex align-items-center gap-3">
+        <span
+          class="badge px-3 py-2 fs-6"
+          [class.bg-success]="isOnDuty()"
+          [class.bg-secondary]="!isOnDuty()"
+        >
+          {{ isOnDuty() ? 'ON DUTY' : 'OFF DUTY' }}
+        </span>
+        <button
+          class="btn btn-sm"
+          [class.btn-outline-danger]="isOnDuty()"
+          [class.btn-success]="!isOnDuty()"
+          (click)="toggleDuty()"
+        >
+          {{ isOnDuty() ? 'Go Off Duty' : 'Go On Duty' }}
+        </button>
+      </div>
     </div>
   </div>
 
-  <div class="card card-classic p-4 text-center text-muted">
-    <i class="bi bi-geo-alt fs-1 text-stl-navy mb-2"></i>
-    <h5 class="text-stl-navy">Assigned Trips, Navigation & 4-Digit OTP</h5>
-    <p class="small mb-0">
-      Pickup arrival, OTP start & Google Maps navigation will be enabled in Slice 5.
-    </p>
-  </div>
+  @if (toastMsg()) {
+    <div class="alert alert-success alert-dismissible py-2 small" role="alert">
+      <i class="bi bi-check-circle-fill me-2"></i>{{ toastMsg() }}
+      <button type="button" class="btn-close btn-sm" (click)="toastMsg.set('')"></button>
+    </div>
+  }
+  @if (errorMsg()) {
+    <div class="alert alert-danger alert-dismissible py-2 small" role="alert">
+      <i class="bi bi-exclamation-triangle-fill me-2"></i>{{ errorMsg() }}
+      <button type="button" class="btn-close btn-sm" (click)="errorMsg.set('')"></button>
+    </div>
+  }
+
+  <!-- Tabs: Active Duty Rides | Completed History -->
+  <ul class="nav nav-pills mb-4 gap-2">
+    <li class="nav-item">
+      <button
+        class="nav-link"
+        [class.active]="activeTab() === 'ACTIVE'"
+        [class.bg-stl-navy]="activeTab() === 'ACTIVE'"
+        (click)="activeTab.set('ACTIVE')"
+      >
+        <i class="bi bi-steering-wheel me-1"></i> Active & Upcoming Rides ({{
+          activeRides().length
+        }})
+      </button>
+    </li>
+    <li class="nav-item">
+      <button
+        class="nav-link"
+        [class.active]="activeTab() === 'COMPLETED'"
+        [class.bg-stl-navy]="activeTab() === 'COMPLETED'"
+        (click)="activeTab.set('COMPLETED')"
+      >
+        <i class="bi bi-check2-all me-1"></i> Completed Trips ({{ completedRides().length }})
+      </button>
+    </li>
+  </ul>
+
+  <!-- TAB 1: ACTIVE & UPCOMING RIDES -->
+  @if (activeTab() === 'ACTIVE') {
+    @if (activeRides().length === 0) {
+      <div class="card card-classic p-5 text-center text-muted">
+        <i class="bi bi-car-front fs-1 text-stl-navy mb-2"></i>
+        <h5 class="text-stl-navy">No Active Trips Assigned</h5>
+        <p class="small mb-0">
+          Keep your status <strong>ON DUTY</strong> to receive new trip dispatches from Admin.
+        </p>
+      </div>
+    } @else {
+      <div class="row g-4">
+        @for (trip of activeRides(); track trip.id) {
+          <div class="col-12 col-lg-6">
+            <div class="card card-classic p-4 h-100 border-top border-4 border-warning">
+              <!-- Top Trip Meta -->
+              <div class="d-flex justify-content-between align-items-start mb-3">
+                <div>
+                  <span class="fw-bold font-monospace text-stl-navy fs-5">{{ trip.tripCode }}</span>
+                  <div class="small text-muted">
+                    {{ trip.serviceType?.name }} • {{ trip.passengerCount }} Passengers
+                  </div>
+                </div>
+                <span class="badge bg-primary px-3 py-2">{{ trip.status }}</span>
+              </div>
+
+              <!-- Assigned Vehicle & Passenger Box -->
+              <div class="p-3 rounded-3 bg-light border mb-3 small">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span class="fw-bold text-stl-navy">
+                    <i class="bi bi-car-front-fill me-1"></i> {{ trip.vehicle?.vehicleName }} ({{
+                      trip.vehicle?.vehicleNo
+                    }})
+                  </span>
+                  <span class="badge bg-info-subtle text-info-emphasis border">{{
+                    trip.requestedAcType
+                  }}</span>
+                </div>
+                <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top">
+                  <div>
+                    <span class="text-muted">Passenger:</span>
+                    <strong class="ms-1">{{ trip.employee?.name }}</strong>
+                  </div>
+                  <a
+                    [href]="'tel:' + trip.employee?.mobile"
+                    class="btn btn-sm btn-outline-success py-0 px-2"
+                  >
+                    <i class="bi bi-telephone-fill me-1"></i> {{ trip.employee?.mobile }}
+                  </a>
+                </div>
+              </div>
+
+              <!-- Pickup & Drop Details with One-Tap Google Maps Links -->
+              <div class="mb-3 small">
+                <div
+                  class="p-2 rounded border-start border-3 border-success bg-success-subtle mb-2"
+                >
+                  <div class="d-flex justify-content-between align-items-center">
+                    <span class="fw-bold text-success"
+                      >PICKUP • {{ trip.pickupTime | date: 'dd MMM, hh:mm a' }}</span
+                    >
+                    <a
+                      [href]="getGoogleMapsUrl(trip.pickupAddress, trip.pickupLat, trip.pickupLng)"
+                      target="_blank"
+                      rel="noopener"
+                      class="btn btn-success btn-sm py-0 px-2"
+                    >
+                      <i class="bi bi-compass me-1"></i> Navigate Pickup
+                    </a>
+                  </div>
+                  <div class="mt-1 text-dark">{{ trip.pickupAddress }}</div>
+                </div>
+
+                <div class="p-2 rounded border-start border-3 border-danger bg-danger-subtle">
+                  <div class="d-flex justify-content-between align-items-center">
+                    <span class="fw-bold text-danger">DROP LOCATION</span>
+                    <a
+                      [href]="getGoogleMapsUrl(trip.dropAddress, trip.dropLat, trip.dropLng)"
+                      target="_blank"
+                      rel="noopener"
+                      class="btn btn-danger btn-sm py-0 px-2"
+                    >
+                      <i class="bi bi-geo-alt-fill me-1"></i> Navigate Drop
+                    </a>
+                  </div>
+                  <div class="mt-1 text-dark">{{ trip.dropAddress }}</div>
+                </div>
+
+                @if (trip.remarks) {
+                  <div class="mt-2 text-muted fst-italic">
+                    <i class="bi bi-chat-left-text me-1"></i> Note: {{ trip.remarks }}
+                  </div>
+                }
+              </div>
+
+              <!-- STEP-BY-STEP DRIVER EXECUTION CONTROLS -->
+              <div class="mt-auto pt-3 border-top">
+                <!-- Step 1: Mark Reached Pickup -->
+                @if (trip.status === 'ASSIGNED') {
+                  <button
+                    class="btn btn-stl-gold w-100 py-2"
+                    [disabled]="busyTripId() === trip.id"
+                    (click)="onMarkArrived(trip.id)"
+                  >
+                    <i class="bi bi-geo-fill me-1"></i> Reached Pickup Location (Start Waiting
+                    Timer)
+                  </button>
+                }
+
+                <!-- Step 2: Enter 4-Digit OTP & Start Trip -->
+                @if (trip.status === 'DRIVER_ARRIVED') {
+                  <div class="alert alert-info py-2 small mb-2">
+                    <i class="bi bi-clock-history me-1"></i>
+                    Arrived at <strong>{{ trip.driverArrivedAt | date: 'hh:mm a' }}</strong>. Ask
+                    passenger for their 4-digit Start OTP.
+                  </div>
+                  <div class="input-group">
+                    <input
+                      type="text"
+                      maxlength="4"
+                      class="form-control font-monospace text-center fw-bold fs-5"
+                      placeholder="4-Digit OTP"
+                      [value]="otpInputs()[trip.id] || ''"
+                      (input)="updateOtpInput(trip.id, $any($event.target).value)"
+                    />
+                    <button
+                      class="btn btn-stl-primary px-4"
+                      [disabled]="
+                        (otpInputs()[trip.id] || '').length !== 4 || busyTripId() === trip.id
+                      "
+                      (click)="onVerifyOtpAndStart(trip.id)"
+                    >
+                      Verify OTP & Start Ride
+                    </button>
+                  </div>
+                }
+
+                <!-- Step 3: Complete Drop -->
+                @if (trip.status === 'IN_PROGRESS') {
+                  <div
+                    class="d-flex justify-content-between align-items-center small text-muted mb-2"
+                  >
+                    <span
+                      >Started at: <strong>{{ trip.tripStartedAt | date: 'hh:mm a' }}</strong></span
+                    >
+                    <span>
+                      Waiting: <strong>{{ trip.waitingMinutes }} mins</strong>
+                      @if (trip.waitingCharges > 0) {
+                        <span class="text-danger fw-bold"> (₹{{ trip.waitingCharges }})</span>
+                      }
+                    </span>
+                  </div>
+                  <button
+                    class="btn btn-success w-100 py-2 fw-bold"
+                    [disabled]="busyTripId() === trip.id"
+                    (click)="onCompleteTrip(trip.id)"
+                  >
+                    <i class="bi bi-flag-fill me-1"></i> Reached Drop & Complete Trip
+                  </button>
+                }
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+    }
+  }
+
+  <!-- TAB 2: COMPLETED TRIPS LOG -->
+  @if (activeTab() === 'COMPLETED') {
+    <div class="card card-classic p-4">
+      <h5 class="brand-serif text-stl-navy mb-3">Completed Trip Log</h5>
+      @if (completedRides().length === 0) {
+        <p class="text-muted small mb-0">No completed trips yet.</p>
+      } @else {
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light small text-uppercase">
+              <tr>
+                <th>Trip Code</th>
+                <th>Passenger</th>
+                <th>Pickup & Drop</th>
+                <th>Actual Start & Drop Time</th>
+                <th>Waiting Charges</th>
+              </tr>
+            </thead>
+            <tbody class="small">
+              @for (c of completedRides(); track c.id) {
+                <tr>
+                  <td class="fw-bold font-monospace text-stl-navy">{{ c.tripCode }}</td>
+                  <td>{{ c.employee?.name }} ({{ c.passengerCount }} Pax)</td>
+                  <td>
+                    <div class="text-success">{{ c.pickupAddress }}</div>
+                    <div class="text-danger">{{ c.dropAddress }}</div>
+                  </td>
+                  <td>
+                    <div>Start: {{ c.tripStartedAt | date: 'dd MMM, hh:mm a' }}</div>
+                    <div>Drop: {{ c.tripCompletedAt | date: 'dd MMM, hh:mm a' }}</div>
+                  </td>
+                  <td>
+                    @if (c.waitingCharges > 0) {
+                      <span class="badge bg-warning text-dark"
+                        >{{ c.waitingMinutes }}m • ₹{{ c.waitingCharges }}</span
+                      >
+                    } @else {
+                      <span class="text-muted">₹0 ({{ c.waitingMinutes }}m)</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  }
 </div>
