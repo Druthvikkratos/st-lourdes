@@ -1,3 +1,4 @@
+// src/app/core/models/user.model.ts
 export type UserRole = 'ADMIN' | 'EMPLOYEE' | 'DRIVER';
 
 export interface User {
@@ -7,9 +8,13 @@ export interface User {
   mobile: string;
   role: UserRole;
   isActive: boolean;
+  profilePhotoUrl?: string | null;
   employeeId?: string | null;
+  companyName?: string | null;
   department?: string | null;
+  officeIdPhotoUrl?: string | null;
   licenseNo?: string | null;
+  licensePhotoUrl?: string | null;
   isOnDuty?: boolean;
 }
 

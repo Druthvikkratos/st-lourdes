@@ -18,4 +18,9 @@ export class AuthController {
   getProfile(@CurrentUser() user: any) {
     return user;
   }
+
+  @Post('register')
+  register(@Body() body: any) {
+    return this.authService.registerPublicEmployee(body);
+  }
 }

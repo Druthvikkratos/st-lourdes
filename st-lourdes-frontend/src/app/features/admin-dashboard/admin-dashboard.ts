@@ -1,8 +1,13 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { AuthService } from '../../core/services/auth-service';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AdminMasterService } from '../../core/services/admin-master-service';
-import { VehicleCategory, Vehicle, ServiceType } from '../../core/models/fleet.model';
+import { AdminMasterService, CreateUserPayload } from '../../core/services/admin-master-service';
+import {
+  VehicleCategory,
+  Vehicle,
+  ServiceType,
+  RentalPackage,
+} from '../../core/models/fleet.model';
 import { User } from '../../core/models/user.model';
 import { MonthlyReportResponse, TripService } from '../../core/services/trip-service';
 import { Trip, TripStatus } from '../../core/models/trip.model';
@@ -20,7 +25,9 @@ export class AdminDashboard {
   private tripsApi = inject(TripService);
   private fb = inject(FormBuilder);
 
-  activeTab = signal<'DISPATCH' | 'REPORTS' | 'FLEET' | 'USERS' | 'SERVICES'>('DISPATCH');
+  activeTab = signal<'DISPATCH' | 'REPORTS' | 'TARIFFS' | 'FLEET' | 'USERS' | 'SERVICES'>(
+    'DISPATCH',
+  );
   trips = signal<Trip[]>([]);
   tripFilter = signal<'ALL' | TripStatus>('ALL');
   selectedTripForAssign = signal<Trip | null>(null);
@@ -36,6 +43,11 @@ export class AdminDashboard {
   services = signal<ServiceType[]>([]);
   toastMsg = signal('');
   errorMsg = signal('');
+
+  rentalPackages = signal<RentalPackage[]>([]);
+  editingCategory = signal<VehicleCategory | null>(null);
+  uploadedProfileUrl = signal<string | null>(null);
+  uploadedDocUrl = signal<string | null>(null);
 
   driverCount = computed(() => this.users().filter((u) => u.role === 'DRIVER').length);
   pendingTripsCount = computed(() => this.trips().filter((t) => t.status === 'PENDING').length);
@@ -63,6 +75,7 @@ export class AdminDashboard {
     email: ['', [Validators.required, Validators.email]],
     mobile: ['', Validators.required],
     password: ['Password@123', [Validators.required, Validators.minLength(6)]],
+    companyName: [''],
     employeeId: [''],
     department: [''],
     licenseNo: [''],
@@ -71,6 +84,31 @@ export class AdminDashboard {
   serviceForm = this.fb.nonNullable.group({
     name: ['', Validators.required],
     code: ['', Validators.required],
+  });
+
+  tariffForm = this.fb.nonNullable.group({
+    baseIncludedKm: [4],
+    acBaseFare: [200],
+    acRatePerKm: [16],
+    nonAcBaseFare: [160],
+    nonAcRatePerKm: [13],
+    outstationMinKmPerDay: [250],
+    driverBataPerDay: [400],
+    airportTollFee: [250],
+    nightAllowance: [150],
+    waitingChargePerMin: [2],
+    freeWaitingMins: [15],
+  });
+
+  rentalForm = this.fb.nonNullable.group({
+    name: ['', Validators.required],
+    categoryId: ['', Validators.required],
+    includedHours: [4, Validators.required],
+    includedKm: [40, Validators.required],
+    acPackagePrice: [1100, Validators.required],
+    nonAcPackagePrice: [950, Validators.required],
+    extraHourRate: [150, Validators.required],
+    extraKmRate: [15, Validators.required],
   });
 
   ngOnInit() {
@@ -189,7 +227,10 @@ export class AdminDashboard {
 
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', `St_Lourdes_Trip_Report_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute(
+      'download',
+      `St_Lourdes_Trip_Report_${new Date().toISOString().slice(0, 10)}.csv`,
+    );
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -218,7 +259,24 @@ export class AdminDashboard {
 
   addUser() {
     if (this.userForm.invalid) return;
-    this.api.createUser(this.userForm.getRawValue()).subscribe({
+    const raw = this.userForm.getRawValue();
+
+    const payload: CreateUserPayload = {
+      role: raw.role,
+      name: raw.name,
+      email: raw.email,
+      mobile: raw.mobile,
+      password: raw.password,
+      profilePhotoUrl: this.uploadedProfileUrl() || undefined,
+      companyName: raw.role === 'EMPLOYEE' ? raw.companyName || undefined : undefined,
+      employeeId: raw.role === 'EMPLOYEE' ? raw.employeeId || undefined : undefined,
+      department: raw.role === 'EMPLOYEE' ? raw.department || undefined : undefined,
+      officeIdPhotoUrl: raw.role === 'EMPLOYEE' ? this.uploadedDocUrl() || undefined : undefined,
+      licenseNo: raw.role === 'DRIVER' ? raw.licenseNo || undefined : undefined,
+      licensePhotoUrl: raw.role === 'DRIVER' ? this.uploadedDocUrl() || undefined : undefined,
+    };
+    
+    this.api.createUser(payload).subscribe({
       next: (u) => {
         this.users.update((list) => [u, ...list]);
         this.userForm.reset({
@@ -231,6 +289,8 @@ export class AdminDashboard {
           department: '',
           licenseNo: '',
         });
+        this.uploadedProfileUrl.set(null);
+        this.uploadedDocUrl.set(null);
         this.toastMsg.set('Account created successfully.');
       },
       error: (err) => this.errorMsg.set(err?.error?.message || 'Failed to create user'),
@@ -258,6 +318,64 @@ export class AdminDashboard {
   toggleService(id: string) {
     this.api.toggleService(id).subscribe((updated) => {
       this.services.update((list) => list.map((s) => (s.id === id ? updated : s)));
+    });
+  }
+
+  openTariffsTab() {
+    this.activeTab.set('TARIFFS');
+    this.api.getRentalPackages().subscribe((res) => this.rentalPackages.set(res));
+  }
+
+  startEditTariff(cat: VehicleCategory) {
+    this.editingCategory.set(cat);
+    this.tariffForm.patchValue(cat);
+  }
+
+  saveTariff() {
+    const target = this.editingCategory();
+    if (!target) return;
+    this.api.updateCategoryTariff(target.id, this.tariffForm.getRawValue()).subscribe((updated) => {
+      this.categories.update((list) => list.map((c) => (c.id === updated.id ? updated : c)));
+      this.editingCategory.set(null);
+      this.toastMsg.set(`Tariff updated for ${updated.name}.`);
+    });
+  }
+
+  addRentalPackage() {
+    if (this.rentalForm.invalid) return;
+    this.api.createRentalPackage(this.rentalForm.getRawValue()).subscribe((pkg) => {
+      this.rentalPackages.update((list) => [...list, pkg]);
+      this.rentalForm.reset({
+        name: '',
+        categoryId: '',
+        includedHours: 4,
+        includedKm: 40,
+        acPackagePrice: 1100,
+        nonAcPackagePrice: 950,
+        extraHourRate: 150,
+        extraKmRate: 15,
+      });
+      this.toastMsg.set('Round rental package added.');
+    });
+  }
+
+  removeRentalPackage(id: string) {
+    this.api.deleteRentalPackage(id).subscribe(() => {
+      this.rentalPackages.update((list) => list.filter((p) => p.id !== id));
+    });
+  }
+
+  onUploadDoc(event: Event, kind: 'PROFILE' | 'DOC') {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    this.api.uploadDocument(file).subscribe({
+      next: (res) => {
+        if (kind === 'PROFILE') this.uploadedProfileUrl.set(res.url);
+        else this.uploadedDocUrl.set(res.url);
+        this.toastMsg.set('Photo uploaded successfully.');
+      },
+      error: () => this.errorMsg.set('Image upload failed (max 5MB).'),
     });
   }
 }

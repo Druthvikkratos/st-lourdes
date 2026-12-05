@@ -1,8 +1,29 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 import { environment } from '../../../environments/environment';
-import { VehicleCategory, Vehicle, AcType, ServiceType } from '../models/fleet.model';
+import {
+  VehicleCategory,
+  Vehicle,
+  AcType,
+  ServiceType,
+  RentalPackage,
+} from '../models/fleet.model';
 import { UserRole, User } from '../models/user.model';
+
+export interface CreateUserPayload {
+  role: UserRole;
+  name: string;
+  email: string;
+  mobile: string;
+  password: string;
+  profilePhotoUrl?: string;
+  employeeId?: string;
+  companyName?: string;
+  department?: string;
+  officeIdPhotoUrl?: string;
+  licenseNo?: string;
+  licensePhotoUrl?: string;
+}
 
 @Service()
 export class AdminMasterService {
@@ -11,6 +32,22 @@ export class AdminMasterService {
 
   getCategories() {
     return this.http.get<VehicleCategory[]>(`${this.base}/fleet/categories`);
+  }
+
+  updateCategoryTariff(id: string, payload: Partial<VehicleCategory>) {
+    return this.http.patch<VehicleCategory>(`${this.base}/fleet/categories/${id}/tariff`, payload);
+  }
+
+  getRentalPackages() {
+    return this.http.get<RentalPackage[]>(`${this.base}/fleet/rental-packages`);
+  }
+
+  createRentalPackage(payload: Partial<RentalPackage>) {
+    return this.http.post<RentalPackage>(`${this.base}/fleet/rental-packages`, payload);
+  }
+
+  deleteRentalPackage(id: string) {
+    return this.http.delete(`${this.base}/fleet/rental-packages/${id}`);
   }
 
   getVehicles() {
@@ -49,6 +86,12 @@ export class AdminMasterService {
 
   createUser(payload: Partial<User> & { password: string }) {
     return this.http.post<User>(`${this.base}/users`, payload);
+  }
+
+  uploadDocument(file: File) {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.http.post<{ url: string }>(`${this.base}/users/upload-doc`, formData);
   }
 
   toggleUserActive(id: string) {

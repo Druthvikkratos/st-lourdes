@@ -5,14 +5,19 @@
   <div class="container">
     <div class="row justify-content-center">
       <div class="col-12 col-md-8 col-lg-5">
+        <div class="mb-3">
+          <a routerLink="/" class="text-decoration-none small fw-semibold text-stl-navy">
+            <i class="bi bi-arrow-left me-1"></i> Back to St. Lourde’s Home Page
+          </a>
+        </div>
+
         <div class="card card-classic overflow-hidden">
-          <!-- Classic Top Header -->
           <div class="bg-stl-navy text-white text-center p-4">
             <div
               class="d-inline-flex align-items-center justify-content-center rounded-circle mb-2"
               style="
-                width: 56px;
-                height: 56px;
+                width: 52px;
+                height: 52px;
                 background: rgba(197, 155, 39, 0.16);
                 border: 1.5px solid #c59b27;
               "
@@ -22,27 +27,39 @@
             <h1 class="brand-serif h3 mb-1">St. Lourde’s</h1>
             <p class="small text-white-50 mb-2">Tours & Travels Pvt Ltd.</p>
             <div class="gold-divider mx-auto"></div>
-            <p class="small text-light mt-2 mb-0 opacity-75">
-              Safe, Punctual & Caring Journeys for Every Mile
-            </p>
           </div>
 
-          <!-- Login Form -->
-          <div class="card-body p-4 p-md-5">
+          <div class="card-body p-4">
+            <!-- Toggle Login vs Create Account -->
+            <div class="btn-group w-100 mb-4">
+              <button
+                type="button"
+                class="btn"
+                [class.btn-stl-primary]="mode() === 'LOGIN'"
+                [class.btn-outline-secondary]="mode() !== 'LOGIN'"
+                (click)="mode.set('LOGIN')"
+              >
+                Sign In
+              </button>
+              <button
+                type="button"
+                class="btn"
+                [class.btn-stl-primary]="mode() === 'REGISTER'"
+                [class.btn-outline-secondary]="mode() !== 'REGISTER'"
+                (click)="mode.set('REGISTER')"
+              >
+                Create Account
+              </button>
+            </div>
+
             @if (errorMsg()) {
-              <div class="alert alert-danger d-flex align-items-center py-2 small" role="alert">
-                <i class="bi bi-exclamation-triangle-fill me-2"></i>
-                <div>{{ errorMsg() }}</div>
-              </div>
+              <div class="alert alert-danger py-2 small">{{ errorMsg() }}</div>
             }
 
-            <form [formGroup]="form" (ngSubmit)="onSubmit()">
-              <div class="mb-3">
-                <label class="form-label fw-semibold small text-stl-navy">Email Address</label>
-                <div class="input-group">
-                  <span class="input-group-text bg-white"
-                    ><i class="bi bi-envelope text-muted"></i
-                  ></span>
+            @if (mode() === 'LOGIN') {
+              <form [formGroup]="loginForm" (ngSubmit)="onLogin()">
+                <div class="mb-3">
+                  <label class="form-label fw-semibold small text-stl-navy">Email Address</label>
                   <input
                     type="email"
                     class="form-control"
@@ -50,74 +67,123 @@
                     placeholder="name@stlourdes.com"
                   />
                 </div>
-              </div>
-
-              <div class="mb-4">
-                <label class="form-label fw-semibold small text-stl-navy">Password</label>
-                <div class="input-group">
-                  <span class="input-group-text bg-white"
-                    ><i class="bi bi-lock text-muted"></i
-                  ></span>
+                <div class="mb-4">
+                  <label class="form-label fw-semibold small text-stl-navy">Password</label>
                   <input
-                    [type]="showPassword() ? 'text' : 'password'"
+                    type="password"
                     class="form-control"
                     formControlName="password"
                     placeholder="Enter password"
                   />
+                </div>
+                <button
+                  type="submit"
+                  class="btn btn-stl-primary w-100 py-2"
+                  [disabled]="loginForm.invalid || loading()"
+                >
+                  {{ loading() ? 'Signing in...' : 'Sign In to Portal' }}
+                </button>
+              </form>
+
+              <div class="mt-4 pt-3 border-top">
+                <div class="text-center text-muted small mb-2">Quick Demo Login</div>
+                <div class="d-flex justify-content-center gap-2 flex-wrap">
                   <button
                     type="button"
-                    class="btn btn-outline-secondary"
-                    (click)="showPassword.set(!showPassword())"
+                    class="btn btn-outline-dark btn-sm"
+                    (click)="fillDemo('admin@stlourdes.com')"
                   >
-                    <i
-                      class="bi"
-                      [class.bi-eye]="!showPassword()"
-                      [class.bi-eye-slash]="showPassword()"
-                    ></i>
+                    Admin
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-outline-primary btn-sm"
+                    (click)="fillDemo('employee@stlourdes.com')"
+                  >
+                    Employee
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-outline-success btn-sm"
+                    (click)="fillDemo('driver@stlourdes.com')"
+                  >
+                    Driver
                   </button>
                 </div>
               </div>
-
-              <button
-                type="submit"
-                class="btn btn-stl-primary w-100 py-2"
-                [disabled]="form.invalid || loading()"
-              >
-                @if (loading()) {
-                  <span class="spinner-border spinner-border-sm me-2"></span> Signing in...
-                } @else {
-                  Sign In to Portal <i class="bi bi-arrow-right ms-1"></i>
-                }
-              </button>
-            </form>
-
-            <!-- Quick Test Logins -->
-            <div class="mt-4 pt-3 border-top">
-              <div class="text-center text-muted small mb-2">Quick Demo Login (Testing)</div>
-              <div class="d-flex justify-content-center gap-2 flex-wrap">
+            } @else {
+              <form [formGroup]="registerForm" (ngSubmit)="onRegister()">
+                <div class="mb-2">
+                  <label class="form-label small fw-semibold">Full Name</label>
+                  <input
+                    type="text"
+                    class="form-control"
+                    formControlName="name"
+                    placeholder="Your Full Name"
+                  />
+                </div>
+                <div class="row g-2 mb-2">
+                  <div class="col-6">
+                    <label class="form-label small fw-semibold">Employee / Customer ID</label>
+                    <input
+                      type="text"
+                      class="form-control"
+                      formControlName="employeeId"
+                      placeholder="EMP-205"
+                    />
+                  </div>
+                  <div class="col-6">
+                    <label class="form-label small fw-semibold">Mobile Number</label>
+                    <input
+                      type="text"
+                      class="form-control"
+                      formControlName="mobile"
+                      placeholder="9876543219"
+                    />
+                  </div>
+                </div>
+                <div class="row g-2 mb-2">
+                  <div class="col-6">
+                    <label class="form-label small fw-semibold">Company Name</label>
+                    <input
+                      type="text"
+                      class="form-control"
+                      formControlName="companyName"
+                      placeholder="Company / Personal"
+                    />
+                  </div>
+                  <div class="col-6">
+                    <label class="form-label small fw-semibold">Department</label>
+                    <input
+                      type="text"
+                      class="form-control"
+                      formControlName="department"
+                      placeholder="IT / Sales / Family"
+                    />
+                  </div>
+                </div>
+                <div class="mb-2">
+                  <label class="form-label small fw-semibold">Email Address</label>
+                  <input
+                    type="email"
+                    class="form-control"
+                    formControlName="email"
+                    placeholder="you@company.com"
+                  />
+                </div>
+                <div class="mb-3">
+                  <label class="form-label small fw-semibold">Password (min 6 chars)</label>
+                  <input type="password" class="form-control" formControlName="password" />
+                </div>
                 <button
-                  type="button"
-                  class="btn btn-outline-dark btn-sm"
-                  (click)="fillDemo('admin@stlourdes.com')"
+                  type="submit"
+                  class="btn btn-stl-gold w-100 py-2"
+                  [disabled]="registerForm.invalid || loading()"
                 >
-                  <i class="bi bi-shield-lock me-1"></i> Admin
+                  {{ loading() ? 'Creating Account...' : 'Create Account & Start Booking' }}
                 </button>
-                <button
-                  type="button"
-                  class="btn btn-outline-primary btn-sm"
-                  (click)="fillDemo('employee@stlourdes.com')"
-                >
-                  <i class="bi bi-person-badge me-1"></i> Employee
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-outline-success btn-sm"
-                  (click)="fillDemo('driver@stlourdes.com')"
-                >
-                  <i class="bi bi-car-front me-1"></i> Driver
-                </button>
-              </div>
-            </div>
+              </form>
+            }
           </div>
         </div>
       </div>

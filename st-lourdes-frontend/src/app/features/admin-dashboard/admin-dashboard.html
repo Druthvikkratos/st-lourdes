@@ -5,8 +5,8 @@
       <div>
         <h2 class="brand-serif h4 text-stl-navy mb-1">Transport Control & Dispatch Console</h2>
         <p class="text-muted small mb-0">
-          Welcome, {{ auth.currentUser()?.name }} — Assign vehicles & drivers, monitor trips, and
-          manage fleet.
+          Welcome, {{ auth.currentUser()?.name }} — Assign vehicles & drivers, manage AC/Non-AC
+          tariffs, and verify KYC documents.
         </p>
       </div>
       <div class="d-flex gap-2 flex-wrap">
@@ -52,6 +52,16 @@
         (click)="openReportsTab()"
       >
         <i class="bi bi-file-earmark-spreadsheet-fill me-1"></i> Monthly Reports
+      </button>
+    </li>
+    <li class="nav-item">
+      <button
+        class="nav-link"
+        [class.active]="activeTab() === 'TARIFFS'"
+        [class.bg-stl-navy]="activeTab() === 'TARIFFS'"
+        (click)="openTariffsTab()"
+      >
+        <i class="bi bi-currency-rupee me-1"></i> Tariffs & Packages
       </button>
     </li>
     <li class="nav-item">
@@ -135,7 +145,6 @@
         </div>
       </div>
 
-      <!-- Inline Smart Assignment Drawer -->
       @if (selectedTripForAssign(); as target) {
         <div class="p-4 mb-4 rounded-3 border border-2 border-warning bg-light">
           <div class="d-flex justify-content-between align-items-start mb-3">
@@ -235,7 +244,6 @@
         </div>
       }
 
-      <!-- Trips Table -->
       @if (filteredTrips().length === 0) {
         <p class="text-muted small mb-0">No trips match the selected filter.</p>
       } @else {
@@ -440,7 +448,288 @@
     </div>
   }
 
-  <!-- TAB 3: FLEET VEHICLES -->
+  <!-- TAB 3: TARIFFS & ROUND RENTAL PACKAGES -->
+  @if (activeTab() === 'TARIFFS') {
+    <div class="row g-4">
+      <div class="col-12">
+        <div class="card card-classic p-4">
+          <h5 class="brand-serif text-stl-navy mb-1">
+            AC & Non-AC Tariff Master (Bangalore Operations)
+          </h5>
+          <p class="text-muted small mb-3">
+            Configure base fares, per-km rates, airport toll, outstation driver bata, and waiting
+            charges.
+          </p>
+
+          @if (editingCategory(); as ec) {
+            <div class="p-3 mb-3 rounded-3 border border-warning bg-light">
+              <h6 class="fw-bold text-stl-navy mb-2">Edit Tariff: {{ ec.name }}</h6>
+              <form [formGroup]="tariffForm" (ngSubmit)="saveTariff()">
+                <div class="row g-2">
+                  <div class="col-6 col-md-2">
+                    <label class="form-label small">Base Km</label>
+                    <input
+                      type="number"
+                      class="form-control form-control-sm"
+                      formControlName="baseIncludedKm"
+                    />
+                  </div>
+                  <div class="col-6 col-md-2">
+                    <label class="form-label small">AC Base (₹)</label>
+                    <input
+                      type="number"
+                      class="form-control form-control-sm"
+                      formControlName="acBaseFare"
+                    />
+                  </div>
+                  <div class="col-6 col-md-2">
+                    <label class="form-label small">AC / Km (₹)</label>
+                    <input
+                      type="number"
+                      class="form-control form-control-sm"
+                      formControlName="acRatePerKm"
+                    />
+                  </div>
+                  <div class="col-6 col-md-2">
+                    <label class="form-label small">Non-AC Base (₹)</label>
+                    <input
+                      type="number"
+                      class="form-control form-control-sm"
+                      formControlName="nonAcBaseFare"
+                    />
+                  </div>
+                  <div class="col-6 col-md-2">
+                    <label class="form-label small">Non-AC / Km (₹)</label>
+                    <input
+                      type="number"
+                      class="form-control form-control-sm"
+                      formControlName="nonAcRatePerKm"
+                    />
+                  </div>
+                  <div class="col-6 col-md-2">
+                    <label class="form-label small">Airport Toll (₹)</label>
+                    <input
+                      type="number"
+                      class="form-control form-control-sm"
+                      formControlName="airportTollFee"
+                    />
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <label class="form-label small">Outstation Min Km/Day</label>
+                    <input
+                      type="number"
+                      class="form-control form-control-sm"
+                      formControlName="outstationMinKmPerDay"
+                    />
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <label class="form-label small">Driver Bata / Day (₹)</label>
+                    <input
+                      type="number"
+                      class="form-control form-control-sm"
+                      formControlName="driverBataPerDay"
+                    />
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <label class="form-label small">Free Wait (Mins)</label>
+                    <input
+                      type="number"
+                      class="form-control form-control-sm"
+                      formControlName="freeWaitingMins"
+                    />
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <label class="form-label small">Wait Charge/Min (₹)</label>
+                    <input
+                      type="number"
+                      class="form-control form-control-sm"
+                      formControlName="waitingChargePerMin"
+                    />
+                  </div>
+                </div>
+                <div class="mt-3 d-flex gap-2">
+                  <button type="submit" class="btn btn-stl-primary btn-sm">Save Tariff</button>
+                  <button
+                    type="button"
+                    class="btn btn-outline-secondary btn-sm"
+                    (click)="editingCategory.set(null)"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            </div>
+          }
+
+          <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+              <thead class="table-light small">
+                <tr>
+                  <th>Category</th>
+                  <th>AC Base / Per Km</th>
+                  <th>Non-AC Base / Per Km</th>
+                  <th>Airport Toll</th>
+                  <th>Outstation (Min Km / Bata)</th>
+                  <th>Waiting</th>
+                  <th class="text-end">Edit</th>
+                </tr>
+              </thead>
+              <tbody class="small">
+                @for (c of categories(); track c.id) {
+                  <tr>
+                    <td class="fw-bold text-stl-navy">{{ c.name }}</td>
+                    <td>
+                      ₹{{ c.acBaseFare }} ({{ c.baseIncludedKm }}km) + ₹{{ c.acRatePerKm }}/km
+                    </td>
+                    <td>
+                      ₹{{ c.nonAcBaseFare }} ({{ c.baseIncludedKm }}km) + ₹{{ c.nonAcRatePerKm }}/km
+                    </td>
+                    <td>₹{{ c.airportTollFee }}</td>
+                    <td>{{ c.outstationMinKmPerDay }} km / ₹{{ c.driverBataPerDay }}</td>
+                    <td>₹{{ c.waitingChargePerMin }}/m (after {{ c.freeWaitingMins }}m)</td>
+                    <td class="text-end">
+                      <button
+                        class="btn btn-sm btn-outline-primary py-0"
+                        (click)="startEditTariff(c)"
+                      >
+                        Edit
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-4">
+        <div class="card card-classic p-4">
+          <h6 class="brand-serif text-stl-navy mb-3">Add Round Rental Slab</h6>
+          <form [formGroup]="rentalForm" (ngSubmit)="addRentalPackage()">
+            <div class="mb-2">
+              <label class="form-label small">Package Label</label>
+              <input
+                type="text"
+                class="form-control form-control-sm"
+                formControlName="name"
+                placeholder="e.g. 8 Hrs / 80 Km"
+              />
+            </div>
+            <div class="mb-2">
+              <label class="form-label small">Vehicle Category</label>
+              <select class="form-select form-select-sm" formControlName="categoryId">
+                <option value="" disabled>Select category...</option>
+                @for (c of categories(); track c.id) {
+                  <option [value]="c.id">{{ c.name }}</option>
+                }
+              </select>
+            </div>
+            <div class="row g-2 mb-2">
+              <div class="col-6">
+                <label class="form-label small">Hours</label>
+                <input
+                  type="number"
+                  class="form-control form-control-sm"
+                  formControlName="includedHours"
+                />
+              </div>
+              <div class="col-6">
+                <label class="form-label small">Included Km</label>
+                <input
+                  type="number"
+                  class="form-control form-control-sm"
+                  formControlName="includedKm"
+                />
+              </div>
+            </div>
+            <div class="row g-2 mb-2">
+              <div class="col-6">
+                <label class="form-label small">AC Price (₹)</label>
+                <input
+                  type="number"
+                  class="form-control form-control-sm"
+                  formControlName="acPackagePrice"
+                />
+              </div>
+              <div class="col-6">
+                <label class="form-label small">Non-AC Price (₹)</label>
+                <input
+                  type="number"
+                  class="form-control form-control-sm"
+                  formControlName="nonAcPackagePrice"
+                />
+              </div>
+            </div>
+            <div class="row g-2 mb-3">
+              <div class="col-6">
+                <label class="form-label small">Extra Hr (₹)</label>
+                <input
+                  type="number"
+                  class="form-control form-control-sm"
+                  formControlName="extraHourRate"
+                />
+              </div>
+              <div class="col-6">
+                <label class="form-label small">Extra Km (₹)</label>
+                <input
+                  type="number"
+                  class="form-control form-control-sm"
+                  formControlName="extraKmRate"
+                />
+              </div>
+            </div>
+            <button
+              type="submit"
+              class="btn btn-stl-primary btn-sm w-100"
+              [disabled]="rentalForm.invalid"
+            >
+              Save Rental Package
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <div class="col-lg-8">
+        <div class="card card-classic p-4">
+          <h6 class="brand-serif text-stl-navy mb-3">Configured Round Rental Packages</h6>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <thead class="table-light small">
+                <tr>
+                  <th>Package</th>
+                  <th>Vehicle Type</th>
+                  <th>AC / Non-AC Price</th>
+                  <th>Extra Hr / Km</th>
+                  <th class="text-end">Action</th>
+                </tr>
+              </thead>
+              <tbody class="small">
+                @for (p of rentalPackages(); track p.id) {
+                  <tr>
+                    <td class="fw-semibold">{{ p.name }}</td>
+                    <td>{{ p.category?.name }}</td>
+                    <td>AC: ₹{{ p.acPackagePrice }} | Non-AC: ₹{{ p.nonAcPackagePrice }}</td>
+                    <td>₹{{ p.extraHourRate }}/hr • ₹{{ p.extraKmRate }}/km</td>
+                    <td class="text-end">
+                      <button
+                        class="btn btn-sm btn-outline-danger py-0"
+                        (click)="removeRentalPackage(p.id)"
+                      >
+                        Remove
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- TAB 4: FLEET VEHICLES -->
   @if (activeTab() === 'FLEET') {
     <div class="row g-4">
       <div class="col-lg-4">
@@ -462,7 +751,7 @@
                 type="text"
                 class="form-control text-uppercase"
                 formControlName="vehicleNo"
-                placeholder="e.g. TN-01-AB-1234"
+                placeholder="e.g. KA-01-AB-1234"
               />
             </div>
             <div class="mb-3">
@@ -577,7 +866,7 @@
     </div>
   }
 
-  <!-- TAB 4: EMPLOYEES & DRIVERS -->
+  <!-- TAB 5: EMPLOYEES & DRIVERS (WITH KYC & PHOTO UPLOADS) -->
   @if (activeTab() === 'USERS') {
     <div class="row g-4">
       <div class="col-lg-4">
@@ -623,8 +912,26 @@
               <label class="form-label small fw-semibold">Initial Password</label>
               <input type="text" class="form-control" formControlName="password" />
             </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Profile Photo (Optional)</label>
+              <input
+                type="file"
+                accept="image/*"
+                class="form-control form-control-sm"
+                (change)="onUploadDoc($event, 'PROFILE')"
+              />
+            </div>
 
             @if (userForm.value.role === 'EMPLOYEE') {
+              <div class="mb-2">
+                <label class="form-label small fw-semibold">Company / Client Name</label>
+                <input
+                  type="text"
+                  class="form-control"
+                  formControlName="companyName"
+                  placeholder="e.g. TechNova Solutions"
+                />
+              </div>
               <div class="mb-2">
                 <label class="form-label small fw-semibold">Employee ID</label>
                 <input
@@ -634,7 +941,7 @@
                   placeholder="EMP-102"
                 />
               </div>
-              <div class="mb-3">
+              <div class="mb-2">
                 <label class="form-label small fw-semibold">Department</label>
                 <input
                   type="text"
@@ -643,16 +950,34 @@
                   placeholder="Operations"
                 />
               </div>
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Employee Office ID Card Photo</label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  class="form-control form-control-sm"
+                  (change)="onUploadDoc($event, 'DOC')"
+                />
+              </div>
             }
 
             @if (userForm.value.role === 'DRIVER') {
-              <div class="mb-3">
+              <div class="mb-2">
                 <label class="form-label small fw-semibold">Driving License No.</label>
                 <input
                   type="text"
                   class="form-control text-uppercase"
                   formControlName="licenseNo"
-                  placeholder="TN-01-2020009988"
+                  placeholder="KA-01-2020009988"
+                />
+              </div>
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Driving License Photo</label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  class="form-control form-control-sm"
+                  (change)="onUploadDoc($event, 'DOC')"
                 />
               </div>
             }
@@ -670,14 +995,17 @@
 
       <div class="col-lg-8">
         <div class="card card-classic p-4">
-          <h5 class="brand-serif text-stl-navy mb-3">Registered Users ({{ users().length }})</h5>
+          <h5 class="brand-serif text-stl-navy mb-3">
+            Registered Users & KYC ({{ users().length }})
+          </h5>
           <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
               <thead class="table-light small text-uppercase">
                 <tr>
-                  <th>Name & Contact</th>
+                  <th>Photo & Name</th>
                   <th>Role</th>
-                  <th>ID / License</th>
+                  <th>Company / ID / License</th>
+                  <th>KYC Doc</th>
                   <th>Status</th>
                   <th class="text-end">Action</th>
                 </tr>
@@ -686,8 +1014,27 @@
                 @for (u of users(); track u.id) {
                   <tr>
                     <td>
-                      <div class="fw-semibold text-stl-navy">{{ u.name }}</div>
-                      <small class="text-muted">{{ u.email }} • {{ u.mobile }}</small>
+                      <div class="d-flex align-items-center gap-2">
+                        @if (u.profilePhotoUrl) {
+                          <img
+                            [src]="u.profilePhotoUrl"
+                            alt="Profile"
+                            class="rounded-circle border"
+                            style="width: 36px; height: 36px; object-fit: cover"
+                          />
+                        } @else {
+                          <span
+                            class="d-inline-flex align-items-center justify-content-center rounded-circle bg-light border text-stl-navy fw-bold"
+                            style="width: 36px; height: 36px"
+                          >
+                            {{ u.name.charAt(0) }}
+                          </span>
+                        }
+                        <div>
+                          <div class="fw-semibold text-stl-navy">{{ u.name }}</div>
+                          <small class="text-muted">{{ u.email }} • {{ u.mobile }}</small>
+                        </div>
+                      </div>
                     </td>
                     <td>
                       <span
@@ -701,9 +1048,29 @@
                     </td>
                     <td class="small">
                       @if (u.role === 'EMPLOYEE') {
-                        <span>{{ u.employeeId }} ({{ u.department }})</span>
+                        <div class="fw-semibold">{{ u.companyName || 'Corporate Client' }}</div>
+                        <span class="text-muted">{{ u.employeeId }} ({{ u.department }})</span>
                       } @else if (u.role === 'DRIVER') {
                         <span class="font-monospace">{{ u.licenseNo }}</span>
+                      } @else {
+                        <span class="text-muted">—</span>
+                      }
+                    </td>
+                    <td class="small">
+                      @if (u.licensePhotoUrl) {
+                        <a
+                          [href]="u.licensePhotoUrl"
+                          target="_blank"
+                          class="btn btn-outline-success btn-sm py-0 px-2"
+                          >View License</a
+                        >
+                      } @else if (u.officeIdPhotoUrl) {
+                        <a
+                          [href]="u.officeIdPhotoUrl"
+                          target="_blank"
+                          class="btn btn-outline-primary btn-sm py-0 px-2"
+                          >View Office ID</a
+                        >
                       } @else {
                         <span class="text-muted">—</span>
                       }
@@ -734,7 +1101,7 @@
     </div>
   }
 
-  <!-- TAB 5: TRAVEL SERVICES -->
+  <!-- TAB 6: TRAVEL SERVICES -->
   @if (activeTab() === 'SERVICES') {
     <div class="row g-4">
       <div class="col-lg-4">
