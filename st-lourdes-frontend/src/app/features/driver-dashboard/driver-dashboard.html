@@ -2,12 +2,22 @@
   <!-- Driver Header & Live Duty Toggle -->
   <div class="card card-classic p-4 mb-4 border-start border-4 border-success">
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
-      <div>
-        <h2 class="brand-serif h4 text-stl-navy mb-1">Driver Duty & Trip Console</h2>
-        <p class="text-muted small mb-0">
-          <strong>{{ auth.currentUser()?.name }}</strong> • License:
-          {{ auth.currentUser()?.licenseNo }} • Mobile: {{ auth.currentUser()?.mobile }}
-        </p>
+      <div class="d-flex align-items-center gap-3">
+        @if (auth.currentUser()?.profilePhotoUrl) {
+          <img
+            [src]="auth.currentUser()?.profilePhotoUrl"
+            alt="Driver"
+            class="rounded-circle border border-2 border-warning"
+            style="width: 54px; height: 54px; object-fit: cover"
+          />
+        }
+        <div>
+          <h2 class="brand-serif h4 text-stl-navy mb-1">Driver Duty & Trip Console</h2>
+          <p class="text-muted small mb-0">
+            <strong>{{ auth.currentUser()?.name }}</strong> • License:
+            {{ auth.currentUser()?.licenseNo }} • Mobile: {{ auth.currentUser()?.mobile }}
+          </p>
+        </div>
       </div>
 
       <div class="d-flex align-items-center gap-3">
@@ -43,7 +53,7 @@
     </div>
   }
 
-  <!-- Tabs: Active Duty Rides | Completed History -->
+  <!-- Tabs -->
   <ul class="nav nav-pills mb-4 gap-2">
     <li class="nav-item">
       <button
@@ -84,18 +94,22 @@
         @for (trip of activeRides(); track trip.id) {
           <div class="col-12 col-lg-6">
             <div class="card card-classic p-4 h-100 border-top border-4 border-warning">
-              <!-- Top Trip Meta -->
               <div class="d-flex justify-content-between align-items-start mb-3">
                 <div>
                   <span class="fw-bold font-monospace text-stl-navy fs-5">{{ trip.tripCode }}</span>
                   <div class="small text-muted">
                     {{ trip.serviceType?.name }} • {{ trip.passengerCount }} Passengers
                   </div>
+                  @if (trip.flightNumber) {
+                    <span class="badge bg-primary-subtle text-primary-emphasis mt-1"
+                      >Flight: {{ trip.flightNumber }}</span
+                    >
+                  }
                 </div>
                 <span class="badge bg-primary px-3 py-2">{{ trip.status }}</span>
               </div>
 
-              <!-- Assigned Vehicle & Passenger Box -->
+              <!-- Vehicle & Passenger Box -->
               <div class="p-3 rounded-3 bg-light border mb-3 small">
                 <div class="d-flex justify-content-between align-items-center mb-1">
                   <span class="fw-bold text-stl-navy">
@@ -166,7 +180,6 @@
 
               <!-- STEP-BY-STEP DRIVER EXECUTION CONTROLS -->
               <div class="mt-auto pt-3 border-top">
-                <!-- Step 1: Mark Reached Pickup -->
                 @if (trip.status === 'ASSIGNED') {
                   <button
                     class="btn btn-stl-gold w-100 py-2"
@@ -178,7 +191,6 @@
                   </button>
                 }
 
-                <!-- Step 2: Enter 4-Digit OTP & Start Trip -->
                 @if (trip.status === 'DRIVER_ARRIVED') {
                   <div class="alert alert-info py-2 small mb-2">
                     <i class="bi bi-clock-history me-1"></i>
@@ -206,7 +218,6 @@
                   </div>
                 }
 
-                <!-- Step 3: Complete Drop -->
                 @if (trip.status === 'IN_PROGRESS') {
                   <div
                     class="d-flex justify-content-between align-items-center small text-muted mb-2"
@@ -221,12 +232,62 @@
                       }
                     </span>
                   </div>
+
+                  <!-- Odometer & Toll Logging Box -->
+                  <div class="p-2 rounded bg-light border mb-2">
+                    <div class="row g-2">
+                      <div class="col-4">
+                        <label class="form-label mb-0" style="font-size: 0.7rem"
+                          >Start Odo (km)</label
+                        >
+                        <input
+                          type="number"
+                          class="form-control form-control-sm"
+                          placeholder="Optional"
+                          (input)="
+                            updateCloseField(trip.id, 'startOdometer', $any($event.target).value)
+                          "
+                        />
+                      </div>
+                      <div class="col-4">
+                        <label class="form-label mb-0" style="font-size: 0.7rem"
+                          >End Odo (km)</label
+                        >
+                        <input
+                          type="number"
+                          class="form-control form-control-sm"
+                          placeholder="Optional"
+                          (input)="
+                            updateCloseField(trip.id, 'endOdometer', $any($event.target).value)
+                          "
+                        />
+                      </div>
+                      <div class="col-4">
+                        <label class="form-label mb-0" style="font-size: 0.7rem"
+                          >Tolls / Parking (₹)</label
+                        >
+                        <input
+                          type="number"
+                          class="form-control form-control-sm"
+                          placeholder="0"
+                          (input)="
+                            updateCloseField(
+                              trip.id,
+                              'tollAndParkingCharges',
+                              $any($event.target).value
+                            )
+                          "
+                        />
+                      </div>
+                    </div>
+                  </div>
+
                   <button
                     class="btn btn-success w-100 py-2 fw-bold"
                     [disabled]="busyTripId() === trip.id"
                     (click)="onCompleteTrip(trip.id)"
                   >
-                    <i class="bi bi-flag-fill me-1"></i> Reached Drop & Complete Trip
+                    <i class="bi bi-flag-fill me-1"></i> Complete Trip & Generate Final Bill
                   </button>
                 }
               </div>
@@ -250,9 +311,9 @@
               <tr>
                 <th>Trip Code</th>
                 <th>Passenger</th>
-                <th>Pickup & Drop</th>
-                <th>Actual Start & Drop Time</th>
-                <th>Waiting Charges</th>
+                <th>Distance & Timings</th>
+                <th>Final Invoice Total</th>
+                <th>Passenger Rating</th>
               </tr>
             </thead>
             <tbody class="small">
@@ -261,20 +322,17 @@
                   <td class="fw-bold font-monospace text-stl-navy">{{ c.tripCode }}</td>
                   <td>{{ c.employee?.name }} ({{ c.passengerCount }} Pax)</td>
                   <td>
-                    <div class="text-success">{{ c.pickupAddress }}</div>
-                    <div class="text-danger">{{ c.dropAddress }}</div>
+                    <div>{{ c.actualDistanceKm || c.estimatedDistanceKm }} km</div>
+                    <small class="text-muted">{{
+                      c.tripCompletedAt | date: 'dd MMM, hh:mm a'
+                    }}</small>
                   </td>
+                  <td class="fw-bold text-success">₹{{ c.finalTotalAmount || c.estimatedFare }}</td>
                   <td>
-                    <div>Start: {{ c.tripStartedAt | date: 'dd MMM, hh:mm a' }}</div>
-                    <div>Drop: {{ c.tripCompletedAt | date: 'dd MMM, hh:mm a' }}</div>
-                  </td>
-                  <td>
-                    @if (c.waitingCharges > 0) {
-                      <span class="badge bg-warning text-dark"
-                        >{{ c.waitingMinutes }}m • ₹{{ c.waitingCharges }}</span
-                      >
+                    @if (c.rating) {
+                      <span class="badge bg-warning text-dark">{{ c.rating }} / 5 ★</span>
                     } @else {
-                      <span class="text-muted">₹0 ({{ c.waitingMinutes }}m)</span>
+                      <span class="text-muted">Not rated yet</span>
                     }
                   </td>
                 </tr>

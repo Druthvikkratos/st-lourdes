@@ -17,6 +17,9 @@ export class DriverDashboard {
   activeTab = signal<'ACTIVE' | 'COMPLETED'>('ACTIVE');
   trips = signal<Trip[]>([]);
   otpInputs = signal<Record<string, string>>({});
+  closeInputs = signal<
+    Record<string, { startOdometer?: number; endOdometer?: number; tollAndParkingCharges?: number }>
+  >({});
   busyTripId = signal<string | null>(null);
   toastMsg = signal('');
   errorMsg = signal('');
@@ -64,6 +67,18 @@ export class DriverDashboard {
     this.otpInputs.update((map) => ({ ...map, [tripId]: clean }));
   }
 
+  updateCloseField(
+    tripId: string,
+    field: 'startOdometer' | 'endOdometer' | 'tollAndParkingCharges',
+    val: string,
+  ) {
+    const num = val === '' ? undefined : Number(val);
+    this.closeInputs.update((map) => ({
+      ...map,
+      [tripId]: { ...(map[tripId] || {}), [field]: num },
+    }));
+  }
+
   onMarkArrived(tripId: string) {
     this.busyTripId.set(tripId);
     this.errorMsg.set('');
@@ -104,11 +119,15 @@ export class DriverDashboard {
   onCompleteTrip(tripId: string) {
     this.busyTripId.set(tripId);
     this.errorMsg.set('');
-    this.tripsApi.completeTrip(tripId).subscribe({
+    const payload = this.closeInputs()[tripId];
+
+    this.tripsApi.completeTrip(tripId, payload).subscribe({
       next: (updated) => {
         this.busyTripId.set(null);
         this.trips.update((list) => list.map((t) => (t.id === updated.id ? updated : t)));
-        this.toastMsg.set(`Trip ${updated.tripCode} completed and drop time recorded!`);
+        this.toastMsg.set(
+          `Trip ${updated.tripCode} completed! Final GST Invoice Total: ₹${updated.finalTotalAmount}`,
+        );
       },
       error: (err) => {
         this.busyTripId.set(null);

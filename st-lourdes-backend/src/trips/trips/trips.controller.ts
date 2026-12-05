@@ -18,6 +18,8 @@ import { CancelTripDto } from '../dto/cancel-trip.dto';
 import { CreateTripDto } from '../dto/create-trip.dto';
 import { AssignTripDto } from '../dto/assign-trip.dto';
 import { VerifyOtpDto } from '../dto/verify-otp.dto';
+import { CompleteTripDto } from '../dto/complete-trip.dto';
+import { RateTripDto } from '../dto/rate-trip.dto';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('trips')
@@ -50,6 +52,16 @@ export class TripsController {
     @Body() dto: CancelTripDto,
   ) {
     return this.tripsService.cancelEmployeeTrip(id, user.id, dto);
+  }
+
+  @Roles(UserRole.EMPLOYEE)
+  @Patch(':id/rate')
+  rateTrip(
+    @Param('id') id: string,
+    @CurrentUser() user: any,
+    @Body() dto: RateTripDto,
+  ) {
+    return this.tripsService.rateTrip(id, user.id, dto);
   }
 
   @Roles(UserRole.ADMIN)
@@ -106,7 +118,11 @@ export class TripsController {
 
   @Roles(UserRole.DRIVER)
   @Patch('driver/:id/complete')
-  completeTrip(@Param('id') id: string, @CurrentUser() user: any) {
-    return this.tripsService.completeTrip(id, user.id);
+  completeTrip(
+    @Param('id') id: string,
+    @CurrentUser() user: any,
+    @Body() dto: CompleteTripDto,
+  ) {
+    return this.tripsService.completeTrip(id, user.id, dto);
   }
 }
