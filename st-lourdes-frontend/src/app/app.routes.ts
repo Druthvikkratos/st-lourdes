@@ -4,8 +4,10 @@ import { LoginComponent } from './features/auth/login-component/login-component'
 import { AdminDashboard } from './features/admin-dashboard/admin-dashboard';
 import { EmployeeDashboard } from './features/employee-dashboard/employee-dashboard';
 import { DriverDashboard } from './features/driver-dashboard/driver-dashboard';
+import { Home } from './features/public/home/home';
 
 export const routes: Routes = [
+  { path: '', component: Home },
   { path: 'login', component: LoginComponent },
   {
     path: 'admin',

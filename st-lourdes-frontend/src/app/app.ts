@@ -1,5 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { Router, RouterOutlet } from '@angular/router';
 import { NavbarComponent } from './shared/navbar-component/navbar-component';
 import { AuthService } from './core/services/auth-service';
 
@@ -11,4 +11,10 @@ import { AuthService } from './core/services/auth-service';
 })
 export class App {
   auth = inject(AuthService);
+  private router = inject(Router);
+
+  isPublicRoute(): boolean {
+    const url = this.router.url.split('?')[0];
+    return url === '/' || url === '/login';
+  }
 }

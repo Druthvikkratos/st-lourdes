@@ -1,4 +1,11 @@
-import { IsEmail, IsEnum, IsNotEmpty, IsOptional, IsString, MinLength } from 'class-validator';
+import {
+  IsEmail,
+  IsEnum,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  MinLength,
+} from 'class-validator';
 import { UserRole } from '../../database/models/enums';
 
 export class CreateUserDto {
@@ -20,10 +27,16 @@ export class CreateUserDto {
   @IsEnum(UserRole)
   role: UserRole;
 
+  @IsString() @IsOptional() profilePhotoUrl?: string;
+
   // Employee fields
   @IsString()
   @IsOptional()
   employeeId?: string;
+
+  @IsString() @IsOptional() companyName?: string;
+
+  @IsString() @IsOptional() officeIdPhotoUrl?: string;
 
   @IsString()
   @IsOptional()
@@ -33,4 +46,6 @@ export class CreateUserDto {
   @IsString()
   @IsOptional()
   licenseNo?: string;
+
+  @IsString() @IsOptional() licensePhotoUrl?: string;
 }

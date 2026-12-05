@@ -37,4 +37,39 @@ export class AuthService {
 
     return { accessToken, user: userJson };
   }
+
+  async registerPublicEmployee(dto: {
+    name: string;
+    email: string;
+    password: string;
+    mobile: string;
+    employeeId: string;
+    companyName?: string;
+    department?: string;
+  }) {
+    const email = dto.email.toLowerCase().trim();
+    const exists = await this.userModel.findOne({ where: { email } });
+    if (exists) throw new UnauthorizedException('Email is already registered');
+
+    const hashedPassword = await bcrypt.hash(dto.password, 10);
+    const user = await this.userModel.create({
+      name: dto.name.trim(),
+      email,
+      password: hashedPassword,
+      mobile: dto.mobile.trim(),
+      role: 'EMPLOYEE',
+      employeeId: dto.employeeId.trim(),
+      companyName: dto.companyName?.trim() || 'Individual / Corporate Guest',
+      department: dto.department?.trim() || 'General',
+    });
+
+    const accessToken = await this.jwtService.signAsync({
+      sub: user.id,
+      email: user.email,
+      role: user.role,
+    });
+    const userJson = user.toJSON();
+    delete userJson.password;
+    return { accessToken, user: userJson };
+  }
 }

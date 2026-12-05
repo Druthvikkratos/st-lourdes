@@ -4,13 +4,35 @@ export interface VehicleCategory {
   id: string;
   name: string;
   seatCapacity: number;
-  baseRatePerKm: number;
+  baseIncludedKm: number;
+  acBaseFare: number;
+  acRatePerKm: number;
+  nonAcBaseFare: number;
+  nonAcRatePerKm: number;
+  outstationMinKmPerDay: number;
+  driverBataPerDay: number;
+  airportTollFee: number;
+  nightAllowance: number;
   waitingChargePerMin: number;
   freeWaitingMins: number;
 }
 
-export interface Vehicle {
+export interface RentalPackage {
   id: string;
+  name: string;
+  includedHours: number;
+  includedKm: number;
+  categoryId: string;
+  category?: VehicleCategory;
+  acPackagePrice: number;
+  nonAcPackagePrice: number;
+  extraHourRate: number;
+  extraKmRate: number;
+  isActive: boolean;
+}
+
+export interface Vehicle {
+ id: string;
   vehicleName: string;
   vehicleNo: string;
   acType: AcType;

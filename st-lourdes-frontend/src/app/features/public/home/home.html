@@ -1,0 +1,279 @@
+<nav class="navbar navbar-expand-lg navbar-dark bg-stl-navy sticky-top shadow-sm py-3">
+  <div class="container">
+    <a class="navbar-brand d-flex align-items-center gap-2" routerLink="/">
+      <span
+        class="d-inline-flex align-items-center justify-content-center rounded-circle"
+        style="
+          width: 42px;
+          height: 42px;
+          background: rgba(197, 155, 39, 0.18);
+          border: 1.5px solid #c59b27;
+        "
+      >
+        <i class="bi bi-compass-fill text-stl-gold fs-4"></i>
+      </span>
+      <div>
+        <div class="brand-serif fw-bold lh-1 fs-4 text-white">St. Lourde’s</div>
+        <small class="text-white-50 d-block" style="font-size: 0.72rem; letter-spacing: 1px">
+          TOURS & TRAVELS PVT LTD.
+        </small>
+      </div>
+    </a>
+
+    <button
+      class="navbar-toggler border-0"
+      type="button"
+      data-bs-toggle="collapse"
+      data-bs-target="#publicNav"
+    >
+      <span class="navbar-toggler-icon"></span>
+    </button>
+
+    <div class="collapse navbar-collapse" id="publicNav">
+      <ul class="navbar-nav mx-auto gap-lg-3">
+        <li class="nav-item"><a class="nav-link text-white-50" href="#about">About Us</a></li>
+        <li class="nav-item">
+          <a class="nav-link text-white-50" href="#services">Our Services</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link text-white-50" href="#why-us">Why St. Lourde’s</a>
+        </li>
+        <li class="nav-item"><a class="nav-link text-white-50" href="#fleet">Fleet Gallery</a></li>
+        <li class="nav-item">
+          <a class="nav-link text-white-50" href="#terms">Terms & Contact</a>
+        </li>
+      </ul>
+
+      <div class="d-flex gap-2 mt-3 mt-lg-0">
+        @if (auth.currentUser(); as user) {
+          <button class="btn btn-stl-gold px-4" (click)="auth.redirectByRole(user)">
+            Go to My Portal <i class="bi bi-arrow-right ms-1"></i>
+          </button>
+        } @else {
+          <a routerLink="/login" class="btn btn-outline-light px-3">
+            <i class="bi bi-box-arrow-in-right me-1"></i> Login
+          </a>
+          <a routerLink="/login" [queryParams]="{ mode: 'register' }" class="btn btn-stl-gold px-3">
+            <i class="bi bi-person-plus-fill me-1"></i> Create Account
+          </a>
+        }
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- Hero Section -->
+<section
+  class="py-5 text-white"
+  style="background: linear-gradient(125deg, #13294b 0%, #1d3f75 65%, #13294b 100%)"
+>
+  <div class="container py-lg-4">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-7">
+        <span class="badge bg-warning text-dark px-3 py-2 mb-3 fw-semibold">
+          <i class="bi bi-shield-check me-1"></i> BANGALORE’S TRUSTED CORPORATE & FAMILY TRAVEL
+          PARTNER
+        </span>
+        <h1 class="brand-serif display-5 fw-bold mb-3">
+          Graceful, Punctual & Transparent Journeys for Every Mile.
+        </h1>
+        <p class="lead text-white-50 mb-4">
+          From daily corporate employee commutes and Kempegowda Airport transfers to weekend family
+          outstation trips—experience verified drivers, transparent AC & Non-AC tariffs, and zero
+          hidden surges.
+        </p>
+        <div class="d-flex gap-3 flex-wrap">
+          <a
+            routerLink="/login"
+            [queryParams]="{ mode: 'register' }"
+            class="btn btn-stl-gold btn-lg px-4"
+          >
+            Create Free Account & Book Now
+          </a>
+          <a routerLink="/login" class="btn btn-outline-light btn-lg px-4">
+            Employee / Driver Sign In
+          </a>
+        </div>
+        <div class="row g-3 mt-4 pt-3 border-top border-secondary">
+          <div class="col-4">
+            <div class="h4 fw-bold text-stl-gold mb-0">3 Free</div>
+            <small class="text-white-50">Monthly Cancellations</small>
+          </div>
+          <div class="col-4">
+            <div class="h4 fw-bold text-stl-gold mb-0">14+ Types</div>
+            <small class="text-white-50">Hatchback to 49+1 Bus</small>
+          </div>
+          <div class="col-4">
+            <div class="h4 fw-bold text-stl-gold mb-0">100% KYC</div>
+            <small class="text-white-50">Verified Licensed Drivers</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-5">
+        <div class="card card-classic overflow-hidden border-0 shadow-lg">
+          <img
+            src="https://images.unsplash.com/photo-1449965408869-eaa3f722e40d?auto=format&fit=crop&w=900&q=80"
+            alt="St. Lourde's Chauffeur Service"
+            class="img-fluid"
+            style="height: 340px; object-fit: cover"
+          />
+          <div class="p-3 bg-white text-dark d-flex justify-content-between align-items-center">
+            <div>
+              <div class="fw-bold text-stl-navy">24/7 Dispatch & Live OTP Safety</div>
+              <small class="text-muted"
+                >Every ride starts only with your personal 4-digit OTP</small
+              >
+            </div>
+            <i class="bi bi-patch-check-fill text-success fs-3"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Why Choose Us vs Other Travels -->
+<section id="why-us" class="py-5 bg-white">
+  <div class="container">
+    <div class="text-center mb-5">
+      <h2 class="brand-serif text-stl-navy">Why Choose St. Lourde’s Over Ordinary Cab Apps?</h2>
+      <div class="gold-divider mx-auto my-2"></div>
+      <p class="text-muted">
+        Built for everyday commuters, corporate teams, and families who value peace of mind.
+      </p>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-md-4">
+        <div class="card card-classic p-4 h-100 border-top border-4 border-warning">
+          <i class="bi bi-calendar-check-fill text-stl-gold fs-2 mb-2"></i>
+          <h5 class="fw-bold text-stl-navy">3 Free Cancellations Every Month</h5>
+          <p class="text-muted small mb-0">
+            Plans change! Unlike apps that penalize every cancellation immediately, enjoy
+            <strong>3 completely free cancellations per month</strong> when cancelled at least 1
+            hour before pickup.
+          </p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card card-classic p-4 h-100 border-top border-4 border-primary">
+          <i class="bi bi-cash-coin text-primary fs-2 mb-2"></i>
+          <h5 class="fw-bold text-stl-navy">Zero Surge & Clear AC / Non-AC Rates</h5>
+          <p class="text-muted small mb-0">
+            Choose between AC and budget-friendly Non-AC cabs with upfront kilometer & package
+            rates—no unpredictable rain or peak-hour surge multipliers.
+          </p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card card-classic p-4 h-100 border-top border-4 border-success">
+          <i class="bi bi-person-vcard-fill text-success fs-2 mb-2"></i>
+          <h5 class="fw-bold text-stl-navy">Photo-Verified Drivers & Fleet</h5>
+          <p class="text-muted small mb-0">
+            Every chauffeur undergoes license verification and profile photo screening, backed by
+            4-digit boarding OTP security and instant GST tax invoices.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- All 6 Services Section -->
+<section id="services" class="py-5">
+  <div class="container">
+    <div class="text-center mb-5">
+      <h2 class="brand-serif text-stl-navy">Our 6 Dedicated Travel Services</h2>
+      <div class="gold-divider mx-auto my-2"></div>
+    </div>
+
+    <div class="row g-4">
+      @for (srv of serviceCards; track srv.title) {
+        <div class="col-md-6 col-lg-4">
+          <div class="card card-classic p-4 h-100">
+            <div class="d-flex align-items-center gap-3 mb-2">
+              <span class="badge bg-stl-navy p-2 rounded-3"
+                ><i [class]="'bi ' + srv.icon + ' fs-5 text-stl-gold'"></i
+              ></span>
+              <h5 class="fw-bold text-stl-navy mb-0">{{ srv.title }}</h5>
+            </div>
+            <p class="text-muted small mb-3">{{ srv.desc }}</p>
+            <a
+              routerLink="/login"
+              class="small fw-semibold text-decoration-none text-stl-navy mt-auto"
+            >
+              Book This Service <i class="bi bi-arrow-right"></i>
+            </a>
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+</section>
+
+<!-- Fleet Showcase -->
+<section id="fleet" class="py-5 bg-white">
+  <div class="container">
+    <div class="text-center mb-5">
+      <h2 class="brand-serif text-stl-navy">Fleet for Every Group Size (AC & Non-AC)</h2>
+      <div class="gold-divider mx-auto my-2"></div>
+    </div>
+
+    <div class="row g-4">
+      @for (item of fleetCards; track item.name) {
+        <div class="col-md-6 col-lg-3">
+          <div class="card card-classic overflow-hidden h-100">
+            <img [src]="item.img" [alt]="item.name" style="height: 170px; object-fit: cover" />
+            <div class="p-3">
+              <span class="badge bg-warning text-dark mb-1">{{ item.seats }}</span>
+              <h6 class="fw-bold text-stl-navy mb-1">{{ item.name }}</h6>
+              <p class="text-muted small mb-0">{{ item.note }}</p>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+</section>
+
+<!-- Terms & Contact Footer -->
+<footer id="terms" class="bg-stl-navy text-white pt-5 pb-4">
+  <div class="container">
+    <div class="row g-4 pb-4 border-bottom border-secondary">
+      <div class="col-lg-5" id="about">
+        <h4 class="brand-serif text-stl-gold mb-2">St. Lourde’s Tours & Travels Pvt Ltd.</h4>
+        <p class="small text-white-50">
+          Headquartered in Bengaluru, Karnataka. Dedicated to safe, dignified, and punctual
+          corporate mobility, airport transfers, and family tours across South India.
+        </p>
+      </div>
+      <div class="col-lg-4">
+        <h6 class="fw-bold text-white mb-2">Booking Terms & Policy</h6>
+        <ul class="small text-white-50 ps-3 mb-0">
+          <li>3 free cancellations per month (&ge; 1 hour before pickup).</li>
+          <li>Only the booked number of passengers may travel.</li>
+          <li>Waiting charges apply after free arrival grace period.</li>
+        </ul>
+      </div>
+      <div class="col-lg-3">
+        <h6 class="fw-bold text-white mb-2">24/7 Dispatch Contact</h6>
+        <div class="small text-white-50">
+          <div class="mb-1">
+            <i class="bi bi-geo-alt-fill text-stl-gold me-2"></i> Bengaluru, Karnataka, India
+          </div>
+          <div class="mb-1">
+            <i class="bi bi-telephone-fill text-stl-gold me-2"></i> +91 80 4123 7890 / +91 98765
+            43210
+          </div>
+          <div>
+            <i class="bi bi-envelope-fill text-stl-gold me-2"></i> support&#64;stlourdes.com
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="text-center small text-white-50 pt-3">
+      &copy; 2026 St. Lourde’s Tours & Travels Pvt Ltd. All Rights Reserved.
+    </div>
+  </div>
+</footer>

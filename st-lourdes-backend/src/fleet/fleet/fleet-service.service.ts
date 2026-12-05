@@ -5,7 +5,9 @@ import { VehicleCategory } from '../../database/models/vehicle-category.model';
 import { Vehicle } from '../../database/models/vehicle.model';
 import { CreateServiceDto } from '../dto/create-service.dto';
 import { CreateVehicleDto } from '../dto/create-vehicle.dto';
-
+import { RentalPackage } from '../../database/models/rental-package.model';
+import { UpdateCategoryTariffDto } from '../dto/update-category-tariff.dto';
+import { CreateRentalPackageDto } from '../dto/create-rental-package.dto';
 
 
 @Injectable()
@@ -14,6 +16,7 @@ export class FleetService{
     @InjectModel(Vehicle) private vehicleModel: typeof Vehicle,
     @InjectModel(VehicleCategory) private categoryModel: typeof VehicleCategory,
     @InjectModel(ServiceType) private serviceModel: typeof ServiceType,
+    @InjectModel(RentalPackage) private rentalModel: typeof RentalPackage,
   ) {}
 
   getCategories() {
@@ -23,6 +26,33 @@ export class FleetService{
         ['name', 'ASC'],
       ],
     });
+  }
+
+  async updateCategoryTariff(id: string, dto: UpdateCategoryTariffDto){
+    const category = await this.categoryModel.findByPk(id)
+    if(!category) throw new NotFoundException('Vehicle category not found')
+    Object.assign(category, dto)
+    return category.save()
+  }
+
+  getRentalPackages() {
+    return this.rentalModel.findAll({
+      where: {isActive: true},
+      include: [VehicleCategory],
+      order: [['includedHours', 'ASC']]
+    })
+  }
+
+  async createRentalPackage(dto: CreateRentalPackageDto) {
+    const created = await this.rentalModel.create({ ...dto });
+    return this.rentalModel.findByPk(created.id, { include: [VehicleCategory] });
+  }
+
+  async deleteRentalPackage(id: string) {
+    const pkg = await this.rentalModel.findByPk(id);
+    if (!pkg) throw new NotFoundException('Package not found');
+    pkg.isActive = false;
+    return pkg.save();
   }
 
   // Service Types

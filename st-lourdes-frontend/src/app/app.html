@@ -1,4 +1,4 @@
-@if (auth.isAuthenticated()) {
+@if (auth.isAuthenticated() && !isPublicRoute()) {
       <app-navbar-component/>
     }
     <main>

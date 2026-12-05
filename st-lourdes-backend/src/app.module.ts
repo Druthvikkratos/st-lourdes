@@ -14,6 +14,7 @@ import { SeedService } from './database/seed.service';
 import { UsersModule } from './users/users/users.module';
 import { TripsModule } from './trips/trips/trips.module';
 import { FleetModule } from './fleet/fleet/fleet.module';
+import { RentalPackage } from './database/models/rental-package.model';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -30,7 +31,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
         username: config.get<string>('DB_USER', 'postgres'),
         password: config.get<string>('DB_PASS', 'postgres'),
         database: config.get<string>('DB_NAME', 'stlourdes_db'),
-        models: [User, ServiceType, VehicleCategory, Vehicle, Trip],
+        models: [User, ServiceType, VehicleCategory, Vehicle, Trip, RentalPackage],
         autoLoadModels: true,
         synchronize: true,
         sync: { alter: true }, // Automatically adds new columns without migrations!
@@ -43,6 +44,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       VehicleCategory,
       Vehicle,
       Trip,
+      RentalPackage
     ]),
     AuthModule,
     FleetModule,

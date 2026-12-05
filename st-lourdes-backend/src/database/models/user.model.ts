@@ -32,12 +32,21 @@ export class User extends Model {
   @Column({ type: DataType.BOOLEAN, defaultValue: true })
   isActive: boolean;
 
+  @Column({ type: DataType.STRING, allowNull: true })
+  profilePhotoUrl: string | null;
+
   // Employee fields
   @Column({ type: DataType.STRING, allowNull: true, unique: true })
   employeeId: string | null;
 
   @Column({ type: DataType.STRING, allowNull: true })
+  companyName: string | null;
+
+  @Column({ type: DataType.STRING, allowNull: true })
   department: string | null;
+
+  @Column({ type: DataType.STRING, allowNull: true })
+  officeIdPhotoUrl: string | null;
 
   // Driver fields
   @Column({ type: DataType.STRING, allowNull: true, unique: true })
