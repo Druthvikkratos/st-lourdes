@@ -1,7 +1,10 @@
-import { AcType, ServiceType, Vehicle, VehicleCategory } from './fleet.model';
+import { AcType, RentalPackage, ServiceType, Vehicle, VehicleCategory } from './fleet.model';
 import { User } from './user.model';
 
 export type BookingCategory = 'CORPORATE' | 'PERSONAL';
+export type OutstationTripType = 'ONE_WAY' | 'ROUND_TRIP';
+export type DailyShiftType = 'PICKUP_ONLY' | 'DROP_ONLY' | 'BOTH_WAYS';
+
 export type TripStatus =
   | 'PENDING'
   | 'ASSIGNED'
@@ -33,6 +36,23 @@ export interface Trip {
   dropLat?: number | null;
   dropLng?: number | null;
   remarks?: string | null;
+  rentalPackageId?: string | null;
+  rentalPackage?: RentalPackage | null;
+  flightNumber?: string | null;
+  outstationType?: OutstationTripType | null;
+  returnDate?: string | null;
+  subscriptionGroupId?: string | null;
+  dailyShiftType?: DailyShiftType | null;
+  estimatedDistanceKm: number;
+  estimatedFare: number;
+  airportTollCharge: number;
+  driverBataTotal: number;
+  startOdometer?: number | null;
+  endOdometer?: number | null;
+  actualDistanceKm: number;
+  tollAndParkingCharges: number;
+  gstAmount: number;
+  finalTotalAmount: number;
   vehicleId?: string | null;
   vehicle?: Vehicle | null;
   driverId?: string | null;
@@ -47,6 +67,8 @@ export interface Trip {
   cancelledAt?: string | null;
   cancellationReason?: string | null;
   cancellationType?: CancellationType | null;
+  rating?: number | null;
+  feedback?: string | null;
   createdAt: string;
 }
 

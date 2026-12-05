@@ -14,6 +14,18 @@ export enum BookingCategory {
   PERSONAL = 'PERSONAL',
 }
 
+export enum OutstationTripType {
+  ONE_WAY = 'ONE_WAY',
+  ROUND_TRIP = 'ROUND_TRIP',
+}
+
+export enum DailyShiftType {
+  PICKUP_ONLY = 'PICKUP_ONLY',
+  DROP_ONLY = 'DROP_ONLY',
+  BOTH_WAYS = 'BOTH_WAYS',
+}
+
+
 export enum TripStatus {
   PENDING = 'PENDING',
   ASSIGNED = 'ASSIGNED',

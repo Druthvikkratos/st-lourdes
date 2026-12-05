@@ -261,6 +261,9 @@ export class SeedService implements OnApplicationBootstrap {
     const count = await this.rentalModel.count();
     if (count > 0) return;
 
+    const hatchback = await this.categoryModel.findOne({
+      where: { name: 'Hatchback 4+1' },
+    });
     const sedan = await this.categoryModel.findOne({
       where: { name: 'Sedan 4+1' },
     });
@@ -268,8 +271,33 @@ export class SeedService implements OnApplicationBootstrap {
       where: { name: 'SUV XL+ 7+1' },
     });
 
-    if (sedan && suv) {
-      await this.rentalModel.bulkCreate([
+    const packagesToCreate = [];
+    if (hatchback) {
+      packagesToCreate.push(
+        {
+          name: '4 Hrs / 40 Km Package',
+          includedHours: 4,
+          includedKm: 40,
+          categoryId: hatchback.id,
+          acPackagePrice: 950,
+          nonAcPackagePrice: 800,
+          extraHourRate: 130,
+          extraKmRate: 13,
+        },
+        {
+          name: '8 Hrs / 80 Km Package',
+          includedHours: 8,
+          includedKm: 80,
+          categoryId: hatchback.id,
+          acPackagePrice: 1800,
+          nonAcPackagePrice: 1550,
+          extraHourRate: 130,
+          extraKmRate: 13,
+        },
+      );
+    }
+    if (sedan) {
+      packagesToCreate.push(
         {
           name: '4 Hrs / 40 Km Package',
           includedHours: 4,
@@ -290,6 +318,10 @@ export class SeedService implements OnApplicationBootstrap {
           extraHourRate: 150,
           extraKmRate: 15,
         },
+      );
+    }
+    if (suv) {
+      packagesToCreate.push(
         {
           name: '4 Hrs / 40 Km Package',
           includedHours: 4,
@@ -310,7 +342,11 @@ export class SeedService implements OnApplicationBootstrap {
           extraHourRate: 220,
           extraKmRate: 22,
         },
-      ]);
+      );
+    }
+
+    if (packagesToCreate.length > 0) {
+      await this.rentalModel.bulkCreate(packagesToCreate);
       this.logger.log('Seeded default Intracity Round Rental Packages');
     }
   }

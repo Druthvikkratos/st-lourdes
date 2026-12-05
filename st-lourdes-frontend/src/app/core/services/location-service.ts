@@ -8,6 +8,11 @@ export interface LocationSuggestion {
   lng: number;
 }
 
+export interface RouteMetrics {
+  distanceKm: number;
+  durationMins: number;
+}
+
 @Service()
 export class LocationService {
   private http = inject(HttpClient);
@@ -57,5 +62,42 @@ export class LocationService {
       map((res) => res?.display_name || `${lat.toFixed(5)}, ${lng.toFixed(5)}`),
       catchError(() => of(`${lat.toFixed(5)}, ${lng.toFixed(5)}`)),
     );
+  }
+
+  // Free OSRM Driving Distance Calculator (Swappable to Google Distance Matrix later)
+  calculateDrivingRoute(
+    pickup: { lat: number; lng: number },
+    drop: { lat: number; lng: number },
+  ): Observable<RouteMetrics> {
+    const url = `https://router.project-osrm.org/route/v1/driving/${pickup.lng},${pickup.lat};${drop.lng},${drop.lat}?overview=false`;
+    return this.http.get<any>(url).pipe(
+      map((res) => {
+        const route = res?.routes?.[0];
+        if (!route) throw new Error('No route');
+        return {
+          distanceKm: Number((route.distance / 1000).toFixed(1)),
+          durationMins: Math.max(10, Math.round(route.duration / 60)),
+        };
+      }),
+      catchError(() => {
+        // Haversine straight-line * 1.3 road factor fallback
+        const km = this.haversineKm(pickup.lat, pickup.lng, drop.lat, drop.lng) * 1.3;
+        return of({
+          distanceKm: Number(Math.max(2, km).toFixed(1)),
+          durationMins: Math.max(15, Math.round(km * 3)),
+        });
+      }),
+    );
+  }
+
+  private haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+    const toRad = (v: number) => (v * Math.PI) / 180;
+    const R = 6371;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 }
