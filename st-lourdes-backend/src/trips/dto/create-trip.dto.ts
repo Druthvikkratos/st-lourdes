@@ -1,4 +1,6 @@
 import {
+  IsArray,
+  IsBoolean,
   IsDateString,
   IsEnum,
   IsInt,
@@ -10,7 +12,7 @@ import {
   Max,
   Min,
 } from 'class-validator';
-import { AcType, BookingCategory } from '../../database/models/enums';
+import { AcType, BookingCategory, DailyShiftType, OutstationTripType } from '../../database/models/enums';
 
 export class CreateTripDto {
   @IsEnum(BookingCategory)
@@ -31,16 +33,16 @@ export class CreateTripDto {
   passengerCount: number;
 
   @IsDateString()
-  journeyDate: string; // YYYY-MM-DD
+  journeyDate: string;
 
   @IsDateString()
-  pickupTime: string; // ISO Timestamp
+  pickupTime: string;
 
   @IsInt()
   @Min(1)
-  @Max(72)
+  @Max(240)
   @IsOptional()
-  estimatedDurationHours?: number; // Defaults to 2 hrs for intracity, 12 hrs for outstation
+  estimatedDurationHours?: number;
 
   @IsString()
   @IsNotEmpty()
@@ -69,4 +71,45 @@ export class CreateTripDto {
   @IsString()
   @IsOptional()
   remarks?: string;
+
+  @IsUUID()
+  @IsOptional()
+  rentalPackageId?: string;
+
+  @IsString()
+  @IsOptional()
+  flightNumber?: string;
+
+  @IsEnum(OutstationTripType)
+  @IsOptional()
+  outstationType?: OutstationTripType;
+
+  @IsDateString()
+  @IsOptional()
+  returnDate?: string;
+
+  @IsNumber()
+  @Min(0)
+  @IsOptional()
+  estimatedDistanceKm?: number;
+
+  @IsDateString()
+  @IsOptional()
+  subscriptionEndDate?: string;
+
+  @IsEnum(DailyShiftType)
+  @IsOptional()
+  dailyShiftType?: DailyShiftType;
+
+  @IsString()
+  @IsOptional()
+  returnPickupTimeOnly?: string;
+
+  @IsBoolean()
+  @IsOptional()
+  skipWeekends?: boolean;
+
+  @IsArray()
+  @IsOptional()
+  skipWeekdays?: number[];
 }

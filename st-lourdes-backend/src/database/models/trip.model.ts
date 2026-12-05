@@ -3,7 +3,8 @@ import { User } from './user.model';
 import { ServiceType } from './service-type.model';
 import { VehicleCategory } from './vehicle-category.model';
 import { Vehicle } from './vehicle.model';
-import { AcType, BookingCategory, CancellationType, TripStatus } from './enums';
+import { AcType, BookingCategory, CancellationType, DailyShiftType, OutstationTripType, TripStatus } from './enums';
+import { RentalPackage } from './rental-package.model';
 
 @Table({ tableName: 'trips', timestamps: true })
 export class Trip extends Model {
@@ -73,6 +74,60 @@ export class Trip extends Model {
   @Column({ type: DataType.TEXT, allowNull: true })
   remarks: string | null;
 
+  // --- SERVICE-SPECIFIC FIELDS (UPGRADE B) ---
+  @ForeignKey(() => RentalPackage)
+  @Column({ type: DataType.UUID, allowNull: true })
+  rentalPackageId: string | null;
+
+  @BelongsTo(() => RentalPackage)
+  rentalPackage: RentalPackage | null;
+
+  @Column({ type: DataType.STRING, allowNull: true })
+  flightNumber: string | null;
+
+  @Column({ type: DataType.ENUM(...Object.values(OutstationTripType)), allowNull: true })
+  outstationType: OutstationTripType | null;
+
+  @Column({ type: DataType.DATEONLY, allowNull: true })
+  returnDate: string | null;
+
+  @Column({ type: DataType.STRING, allowNull: true })
+  subscriptionGroupId: string | null;
+
+  @Column({ type: DataType.ENUM(...Object.values(DailyShiftType)), allowNull: true })
+  dailyShiftType: DailyShiftType | null;
+
+  // --- DISTANCE, FARE ESTIMATION & BILLING ---
+  @Column({ type: DataType.FLOAT, defaultValue: 0 })
+  estimatedDistanceKm: number;
+
+  @Column({ type: DataType.FLOAT, defaultValue: 0 })
+  estimatedFare: number;
+
+  @Column({ type: DataType.FLOAT, defaultValue: 0 })
+  airportTollCharge: number;
+
+  @Column({ type: DataType.FLOAT, defaultValue: 0 })
+  driverBataTotal: number;
+
+  @Column({ type: DataType.FLOAT, allowNull: true })
+  startOdometer: number | null;
+
+  @Column({ type: DataType.FLOAT, allowNull: true })
+  endOdometer: number | null;
+
+  @Column({ type: DataType.FLOAT, defaultValue: 0 })
+  actualDistanceKm: number;
+
+  @Column({ type: DataType.FLOAT, defaultValue: 0 })
+  tollAndParkingCharges: number;
+
+  @Column({ type: DataType.FLOAT, defaultValue: 0 })
+  gstAmount: number;
+
+  @Column({ type: DataType.FLOAT, defaultValue: 0 })
+  finalTotalAmount: number;
+
   // Admin Assignment
   @ForeignKey(() => Vehicle)
   @Column({ type: DataType.UUID, allowNull: true })
@@ -122,4 +177,10 @@ export class Trip extends Model {
 
   @Column({ type: DataType.ENUM(...Object.values(CancellationType)), allowNull: true })
   cancellationType: CancellationType | null;
+
+  @Column({ type: DataType.INTEGER, allowNull: true })
+  rating: number | null;
+
+  @Column({ type: DataType.STRING, allowNull: true })
+  feedback: string | null;
 }
