@@ -520,6 +520,33 @@
                   </td>
                   <td>
                     <span class="badge bg-primary">{{ t.status }}</span>
+                    @if (t.status === 'COMPLETED') {
+                      <div class="mt-2 d-flex flex-column gap-1">
+                        <button
+                          class="btn btn-sm btn-stl-gold py-0 px-2"
+                          (click)="printGstInvoice(t)"
+                        >
+                          <i class="bi bi-receipt me-1"></i> GST Invoice (₹{{
+                            t.finalTotalAmount || t.estimatedFare
+                          }})
+                        </button>
+                        @if (!t.rating) {
+                          <div class="btn-group btn-group-sm">
+                            @for (star of [1, 2, 3, 4, 5]; track star) {
+                              <button
+                                type="button"
+                                class="btn btn-outline-warning text-dark py-0 px-1"
+                                (click)="submitRating(t, star)"
+                              >
+                                {{ star }}★
+                              </button>
+                            }
+                          </div>
+                        } @else {
+                          <small class="text-warning fw-bold">Rated: {{ t.rating }}/5 ★</small>
+                        }
+                      </div>
+                    }
                   </td>
                 </tr>
               }

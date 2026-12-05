@@ -86,11 +86,20 @@ export class TripService {
     return this.http.patch<Trip>(`${this.base}/driver/${tripId}/start`, { otp });
   }
 
-  completeTrip(tripId: string) {
-    return this.http.patch<Trip>(`${this.base}/driver/${tripId}/complete`, {});
-  }
-
   toggleDriverDuty(userId: string) {
     return this.http.patch<User>(`${environment.apiUrl}/users/${userId}/toggle-duty`, {});
+  }
+
+  // Under Employee endpoints in TripsService:
+  rateTrip(tripId: string, rating: number, feedback?: string) {
+    return this.http.patch<Trip>(`${this.base}/${tripId}/rate`, { rating, feedback });
+  }
+
+  // Under Driver endpoints in TripsService:
+  completeTrip(
+    tripId: string,
+    payload?: { startOdometer?: number; endOdometer?: number; tollAndParkingCharges?: number },
+  ) {
+    return this.http.patch<Trip>(`${this.base}/driver/${tripId}/complete`, payload || {});
   }
 }

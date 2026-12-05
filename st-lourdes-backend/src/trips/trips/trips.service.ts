@@ -23,6 +23,8 @@ import { Op } from 'sequelize';
 import { CancelTripDto } from '../dto/cancel-trip.dto';
 import { AssignTripDto } from '../dto/assign-trip.dto';
 import { RentalPackage } from '../../database/models/rental-package.model';
+import { RateTripDto } from '../dto/rate-trip.dto';
+import { CompleteTripDto } from '../dto/complete-trip.dto';
 
 @Injectable()
 export class TripsService {
@@ -762,19 +764,86 @@ export class TripsService {
     return this.findTripById(trip.id);
   }
 
-  async completeTrip(tripId: string, driverId: string) {
+  async completeTrip(tripId: string, driverId: string, dto?: CompleteTripDto) {
     const trip = await this.findTripById(tripId);
     if (trip.driverId !== driverId) {
       throw new ForbiddenException('You are not assigned to this trip');
     }
     if (trip.status !== TripStatus.IN_PROGRESS) {
-      throw new BadRequestException(
-        'Only an IN_PROGRESS trip can be marked as completed',
-      );
+      throw new BadRequestException('Only an IN_PROGRESS trip can be marked as completed');
     }
 
-    trip.tripCompletedAt = new Date();
+    const now = new Date();
+    const startOdo = dto?.startOdometer ?? null;
+    const endOdo = dto?.endOdometer ?? null;
+
+    if (startOdo !== null && endOdo !== null && endOdo < startOdo) {
+      throw new BadRequestException('End odometer cannot be less than start odometer');
+    }
+
+    const actualKm =
+      startOdo !== null && endOdo !== null
+        ? Number((endOdo - startOdo).toFixed(1))
+        : trip.estimatedDistanceKm || 0;
+
+    const tolls = Number((dto?.tollAndParkingCharges || 0).toFixed(2));
+    const category = trip.vehicle?.category || trip.requestedCategory;
+    const isAc = trip.requestedAcType === AcType.AC;
+    const serviceCode = trip.serviceType?.code || 'INTRACITY_DROP';
+
+    let subtotal = 0;
+
+    if (serviceCode === 'INTRACITY_ROUND' && trip.rentalPackage) {
+      const pkg = trip.rentalPackage;
+      const pkgBase = isAc ? pkg.acPackagePrice : pkg.nonAcPackagePrice;
+      const extraKm = Math.max(0, actualKm - pkg.includedKm);
+      const elapsedHrs = trip.tripStartedAt
+        ? Math.max(0, (now.getTime() - new Date(trip.tripStartedAt).getTime()) / (60 * 60 * 1000))
+        : pkg.includedHours;
+      const extraHrs = Math.max(0, Math.ceil(elapsedHrs - pkg.includedHours));
+      subtotal = pkgBase + extraKm * pkg.extraKmRate + extraHrs * pkg.extraHourRate;
+    } else if (serviceCode === 'OUTSTATION' && category) {
+      const rate = isAc ? category.acRatePerKm : category.nonAcRatePerKm;
+      const billableKm = Math.max(actualKm, trip.estimatedDistanceKm || category.outstationMinKmPerDay);
+      subtotal = billableKm * rate + (trip.driverBataTotal || category.driverBataPerDay || 0);
+    } else if (category) {
+      const baseFare = isAc ? category.acBaseFare : category.nonAcBaseFare;
+      const rate = isAc ? category.acRatePerKm : category.nonAcRatePerKm;
+      const extraKm = Math.max(0, actualKm - category.baseIncludedKm);
+      const airportToll = serviceCode === 'AIRPORT_BUSINESS' ? trip.airportTollCharge || category.airportTollFee : 0;
+      subtotal = baseFare + extraKm * rate + airportToll;
+    } else {
+      subtotal = Number(((trip.estimatedFare || 0) / 1.05).toFixed(2));
+    }
+
+    const preTaxTotal = subtotal + (trip.waitingCharges || 0) + tolls;
+    const gstAmount = Number((preTaxTotal * 0.05).toFixed(2));
+    const finalTotalAmount = Number((preTaxTotal + gstAmount).toFixed(2));
+
+    trip.tripCompletedAt = now;
+    trip.startOdometer = startOdo;
+    trip.endOdometer = endOdo;
+    trip.actualDistanceKm = actualKm;
+    trip.tollAndParkingCharges = tolls;
+    trip.gstAmount = gstAmount;
+    trip.finalTotalAmount = finalTotalAmount;
     trip.status = TripStatus.COMPLETED;
+    await trip.save();
+
+    return this.findTripById(trip.id);
+  }
+
+  async rateTrip(tripId: string, employeeId: string, dto: RateTripDto) {
+    const trip = await this.findTripById(tripId);
+    if (trip.employeeId !== employeeId) {
+      throw new ForbiddenException('You can only rate your own trips');
+    }
+    if (trip.status !== TripStatus.COMPLETED) {
+      throw new BadRequestException('Only completed trips can be rated');
+    }
+
+    trip.rating = dto.rating;
+    trip.feedback = dto.feedback?.trim() || null;
     await trip.save();
 
     return this.findTripById(trip.id);

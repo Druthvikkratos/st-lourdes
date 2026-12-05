@@ -350,4 +350,111 @@ export class EmployeeDashboard {
       error: (err) => this.errorMsg.set(err?.error?.message || 'Cancellation failed'),
     });
   }
+
+  submitRating(trip: Trip, rating: number) {
+    const feedback = window.prompt(`Rate your ride (${rating}/5 stars). Optional comment:`) || '';
+    this.tripsApi.rateTrip(trip.id, rating, feedback).subscribe({
+      next: (updated) => {
+        this.myTrips.update((list) => list.map((t) => (t.id === updated.id ? updated : t)));
+        this.toastMsg.set(`Thank you for rating ${trip.tripCode} (${rating}/5 stars)!`);
+      },
+      error: (err) => this.errorMsg.set(err?.error?.message || 'Unable to save rating'),
+    });
+  }
+
+  printGstInvoice(trip: Trip) {
+    const total = trip.finalTotalAmount || trip.estimatedFare || 0;
+    const gst = trip.gstAmount || Number((total - total / 1.05).toFixed(2));
+    const taxable = Number((total - gst).toFixed(2));
+
+    const win = window.open('', '_blank', 'width=820,height=900');
+    if (!win) return;
+
+    win.document.write(`
+      <html>
+        <head>
+          <title>GST Tax Invoice - ${trip.tripCode}</title>
+          <style>
+            body { font-family: Arial, sans-serif; padding: 32px; color: #1e293b; }
+            .header { background: #13294b; color: #fff; padding: 20px; border-radius: 8px; display: flex; justify-content: space-between; }
+            .gold { color: #f7d674; }
+            table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+            th, td { border: 1px solid #cbd5e1; padding: 10px; text-align: left; font-size: 13px; }
+            th { background: #f1f5f9; }
+            .right { text-align: right; }
+            .total-row { font-weight: bold; font-size: 15px; background: #fef9c3; }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <div>
+              <h2 style="margin:0;">ST. LOURDE’S TOURS & TRAVELS PVT LTD.</h2>
+              <small class="gold">Bengaluru, Karnataka • GSTIN: 29AABCS1234F1Z5</small>
+            </div>
+            <div style="text-align:right;">
+              <h3 style="margin:0;">TAX INVOICE</h3>
+              <small>Invoice #: INV-${trip.tripCode}</small>
+            </div>
+          </div>
+
+          <table>
+            <tr>
+              <th>Billed To (Passenger / Organization)</th>
+              <th>Trip & Chauffeur Details</th>
+            </tr>
+            <tr>
+              <td>
+                <strong>${trip.employee?.name || ''}</strong> (${trip.employee?.employeeId || 'N/A'})<br/>
+                Company: ${trip.employee?.companyName || 'Corporate / Individual'}<br/>
+                Billing Type: ${trip.bookingCategory}
+              </td>
+              <td>
+                Service: ${trip.serviceType?.name || ''}<br/>
+                Vehicle: ${trip.vehicle?.vehicleName || '-'} (${trip.vehicle?.vehicleNo || '-'}) [${trip.requestedAcType}]<br/>
+                Driver: ${trip.driver?.name || '-'} (${trip.driver?.licenseNo || '-'})
+              </td>
+            </tr>
+          </table>
+
+          <table>
+            <tr>
+              <th>Journey Description</th>
+              <th class="right">Amount (INR)</th>
+            </tr>
+            <tr>
+              <td>
+                <strong>Pickup:</strong> ${trip.pickupAddress}<br/>
+                <strong>Drop:</strong> ${trip.dropAddress}<br/>
+                <strong>Billable Distance:</strong> ${trip.actualDistanceKm || trip.estimatedDistanceKm} km
+                ${trip.flightNumber ? `<br/><strong>Flight:</strong> ${trip.flightNumber}` : ''}
+              </td>
+              <td class="right">₹${Number((taxable - (trip.waitingCharges || 0) - (trip.tollAndParkingCharges || 0)).toFixed(2))}</td>
+            </tr>
+            <tr>
+              <td>Waiting Charges (${trip.waitingMinutes || 0} mins)</td>
+              <td class="right">₹${(trip.waitingCharges || 0).toFixed(2)}</td>
+            </tr>
+            <tr>
+              <td>Airport / Highway Tolls & Parking</td>
+              <td class="right">₹${(trip.tollAndParkingCharges || 0).toFixed(2)}</td>
+            </tr>
+            <tr>
+              <td>CGST (2.5%) + SGST (2.5%)</td>
+              <td class="right">₹${gst.toFixed(2)}</td>
+            </tr>
+            <tr class="total-row">
+              <td>GRAND TOTAL (PAID / CORPORATE BILLED)</td>
+              <td class="right">₹${total.toFixed(2)}</td>
+            </tr>
+          </table>
+
+          <p style="margin-top:24px; font-size:12px; color:#64748b;">
+            This is a computer-generated GST invoice from St. Lourde’s Tours & Travels Pvt Ltd. Thank you for travelling with us.
+          </p>
+          <script>window.print();</script>
+        </body>
+      </html>
+    `);
+    win.document.close();
+  }
 }
