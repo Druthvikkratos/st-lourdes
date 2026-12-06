@@ -47,7 +47,6 @@ export class DriverDashboard {
     this.tripsApi.toggleDriverDuty(user.id).subscribe({
       next: (updatedUser) => {
         const merged = { ...user, isOnDuty: updatedUser.isOnDuty };
-        localStorage.setItem('stl_current_user', JSON.stringify(merged));
         this.auth.currentUser.set(merged);
         this.toastMsg.set(
           `Duty status updated to ${updatedUser.isOnDuty ? 'ON DUTY' : 'OFF DUTY'}.`,

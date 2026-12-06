@@ -5,18 +5,14 @@ import { AuthService } from '../services/auth-service';
 import { environment } from '../../../environments/environment';
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
-  const authService = inject(AuthService);
-  const token = authService.getToken();
+  const auth = inject(AuthService);
+  const isApi = req.url.startsWith(environment.apiUrl);
+  const apiReq = isApi ? req.clone({ withCredentials: true }) : req;
 
-  const isApiRequest = req.url.startsWith(environment.apiUrl)
-
-  const authReq = token && isApiRequest ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req;
-
-  return next(authReq).pipe(
+  return next(apiReq).pipe(
     catchError((err) => {
-      if (err.status === 401 && isApiRequest && !req.url.includes('/auth/login')) {
-        authService.logout();
-      }
+      const isAuthCall = req.url.includes('/auth/login') || req.url.includes('/auth/me') || req.url.includes('/auth/register');
+      if (err.status === 401 && isApi && !isAuthCall) auth.clearSession();
       return throwError(() => err);
     }),
   );
