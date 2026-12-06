@@ -15,6 +15,8 @@ import { UsersModule } from './users/users/users.module';
 import { TripsModule } from './trips/trips/trips.module';
 import { FleetModule } from './fleet/fleet/fleet.module';
 import { RentalPackage } from './database/models/rental-package.model';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -31,7 +33,14 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
         username: config.get<string>('DB_USER', 'postgres'),
         password: config.get<string>('DB_PASS', 'postgres'),
         database: config.get<string>('DB_NAME', 'stlourdes_db'),
-        models: [User, ServiceType, VehicleCategory, Vehicle, Trip, RentalPackage],
+        models: [
+          User,
+          ServiceType,
+          VehicleCategory,
+          Vehicle,
+          Trip,
+          RentalPackage,
+        ],
         autoLoadModels: true,
         synchronize: true,
         sync: { alter: true }, // Automatically adds new columns without migrations!
@@ -44,14 +53,19 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       VehicleCategory,
       Vehicle,
       Trip,
-      RentalPackage
+      RentalPackage,
     ]),
     AuthModule,
     FleetModule,
     UsersModule,
-    TripsModule
+    TripsModule,
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }]),
   ],
   controllers: [AppController],
-  providers: [AppService, SeedService],
+  providers: [
+    AppService,
+    SeedService,
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+  ],
 })
 export class AppModule {}
