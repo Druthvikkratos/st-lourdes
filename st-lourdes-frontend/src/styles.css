@@ -71,3 +71,6 @@ body {
   background-color: var(--stl-gold);
   border-radius: 2px;
 }
+
+.navbar .nav-link,
+.navbar .btn { white-space: nowrap; }

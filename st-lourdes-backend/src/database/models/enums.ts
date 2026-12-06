@@ -2,6 +2,7 @@ export enum UserRole {
   ADMIN = 'ADMIN',
   EMPLOYEE = 'EMPLOYEE',
   DRIVER = 'DRIVER',
+  PUBLIC = 'PUBLIC',
 }
 
 export enum AcType {

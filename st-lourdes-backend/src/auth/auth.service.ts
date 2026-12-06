@@ -1,9 +1,15 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { InjectModel } from '@nestjs/sequelize';
 import * as bcrypt from 'bcrypt';
 import { User } from '../database/models/user.model';
 import { LoginDto } from './dto/login.dto';
+import { UserRole } from '../database/models/enums';
+import { RegisterDto } from './dto/register.dto';
 
 @Injectable()
 export class AuthService {
@@ -12,64 +18,48 @@ export class AuthService {
     private jwtService: JwtService,
   ) {}
 
+  private async buildSession(user: User) {
+    const accessToken = await this.jwtService.signAsync({
+      sub: user.id,
+      role: user.role,
+    });
+    const userJson = user.toJSON();
+    delete userJson.password;
+    return { accessToken, user: userJson };
+  }
+
   async login(dto: LoginDto) {
     const user = await this.userModel.findOne({
       where: { email: dto.email.toLowerCase().trim() },
     });
-
-    if (!user || !user.isActive) {
+    if (
+      !user ||
+      !user.isActive ||
+      !(await bcrypt.compare(dto.password, user.password))
+    ) {
       throw new UnauthorizedException('Invalid email or password');
     }
-
-    const valid = await bcrypt.compare(dto.password, user.password);
-    if (!valid) {
-      throw new UnauthorizedException('Invalid email or password');
-    }
-
-    const accessToken = await this.jwtService.signAsync({
-      sub: user.id,
-      email: user.email,
-      role: user.role,
-    });
-
-    const userJson = user.toJSON();
-    delete userJson.password;
-
-    return { accessToken, user: userJson };
+    return this.buildSession(user);
   }
 
-  async registerPublicEmployee(dto: {
-    name: string;
-    email: string;
-    password: string;
-    mobile: string;
-    employeeId: string;
-    companyName?: string;
-    department?: string;
-  }) {
+  async registerPublicUser(dto: RegisterDto) {
     const email = dto.email.toLowerCase().trim();
-    const exists = await this.userModel.findOne({ where: { email } });
-    if (exists) throw new UnauthorizedException('Email is already registered');
+    const mobile = dto.mobile.trim();
 
-    const hashedPassword = await bcrypt.hash(dto.password, 10);
+    if (await this.userModel.findOne({ where: { email } })) {
+      throw new ConflictException('Email is already registered');
+    }
+    if (await this.userModel.findOne({ where: { mobile } })) {
+      throw new ConflictException('Mobile number is already registered');
+    }
+
     const user = await this.userModel.create({
       name: dto.name.trim(),
       email,
-      password: hashedPassword,
-      mobile: dto.mobile.trim(),
-      role: 'EMPLOYEE',
-      employeeId: dto.employeeId.trim(),
-      companyName: dto.companyName?.trim() || 'Individual / Corporate Guest',
-      department: dto.department?.trim() || 'General',
+      mobile,
+      password: await bcrypt.hash(dto.password, 12),
+      role: UserRole.PUBLIC,
     });
-
-    const accessToken = await this.jwtService.signAsync({
-      sub: user.id,
-      email: user.email,
-      role: user.role,
-    });
-    const userJson = user.toJSON();
-    delete userJson.password;
-    return { accessToken, user: userJson };
+    return this.buildSession(user);
   }
 }

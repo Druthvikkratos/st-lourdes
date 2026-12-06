@@ -17,7 +17,7 @@ export const routes: Routes = [
   {
     path: 'employee',
     component: EmployeeDashboard,
-    canActivate: [roleGuard(['EMPLOYEE'])],
+    canActivate: [roleGuard(['EMPLOYEE', 'PUBLIC'])],
   },
   {
     path: 'driver',

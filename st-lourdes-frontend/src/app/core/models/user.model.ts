@@ -1,5 +1,5 @@
 // src/app/core/models/user.model.ts
-export type UserRole = 'ADMIN' | 'EMPLOYEE' | 'DRIVER';
+export type UserRole = 'ADMIN' | 'EMPLOYEE' | 'DRIVER' | 'PUBLIC';
 
 export interface User {
   id: string;
@@ -22,3 +22,4 @@ export interface LoginResponse {
   accessToken: string;
   user: User;
 }
+

@@ -30,10 +30,7 @@ export class LoginComponent {
 
   registerForm = this.fb.nonNullable.group({
     name: ['', Validators.required],
-    employeeId: ['', Validators.required],
     mobile: ['', Validators.required],
-    companyName: [''],
-    department: [''],
     email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required, Validators.minLength(6)]],
   });
@@ -70,20 +67,15 @@ export class LoginComponent {
     if (this.registerForm.invalid) return;
     this.loading.set(true);
     this.errorMsg.set('');
-    this.http
-      .post<LoginResponse>(`${environment.apiUrl}/auth/register`, this.registerForm.getRawValue())
-      .subscribe({
-        next: (res) => {
-          this.loading.set(false);
-          localStorage.setItem('stl_access_token', res.accessToken);
-          localStorage.setItem('stl_current_user', JSON.stringify(res.user));
-          this.auth.currentUser.set(res.user);
-          this.auth.redirectByRole(res.user);
-        },
-        error: (err) => {
-          this.loading.set(false);
-          this.errorMsg.set(err?.error?.message || 'Registration failed');
-        },
-      });
+    this.auth.register(this.registerForm.getRawValue()).subscribe({
+      next: (res) => {
+        this.loading.set(false);
+        this.auth.redirectByRole(res.user);
+      },
+      error: (err) => {
+        this.loading.set(false);
+        this.errorMsg.set(err?.error?.message || 'Registration failed');
+      },
+    });
   }
 }
