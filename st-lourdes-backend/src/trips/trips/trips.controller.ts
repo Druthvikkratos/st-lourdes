@@ -26,25 +26,25 @@ import { RateTripDto } from '../dto/rate-trip.dto';
 export class TripsController {
   constructor(private readonly tripsService: TripsService) {}
 
-  @Roles(UserRole.EMPLOYEE)
+  @Roles(UserRole.EMPLOYEE, UserRole.PUBLIC)
   @Post('book')
   bookTrip(@CurrentUser() user: any, @Body() dto: CreateTripDto) {
-    return this.tripsService.createBooking(user.id, dto);
+    return this.tripsService.createBooking(user, dto);
   }
 
-  @Roles(UserRole.EMPLOYEE)
+  @Roles(UserRole.EMPLOYEE, UserRole.PUBLIC)
   @Get('my-bookings')
   getMyBookings(@CurrentUser() user: any) {
     return this.tripsService.getEmployeeTrips(user.id);
   }
 
-  @Roles(UserRole.EMPLOYEE)
+  @Roles(UserRole.EMPLOYEE, UserRole.PUBLIC)
   @Get('my-cancellation-stats')
   getMyCancellationStats(@CurrentUser() user: any) {
     return this.tripsService.getEmployeeCancellationStats(user.id);
   }
 
-  @Roles(UserRole.EMPLOYEE)
+  @Roles(UserRole.EMPLOYEE, UserRole.PUBLIC)
   @Patch(':id/cancel')
   cancelTrip(
     @Param('id') id: string,
@@ -54,7 +54,7 @@ export class TripsController {
     return this.tripsService.cancelEmployeeTrip(id, user.id, dto);
   }
 
-  @Roles(UserRole.EMPLOYEE)
+  @Roles(UserRole.EMPLOYEE, UserRole.PUBLIC)
   @Patch(':id/rate')
   rateTrip(
     @Param('id') id: string,

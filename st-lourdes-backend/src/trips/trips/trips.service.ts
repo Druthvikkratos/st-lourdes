@@ -10,6 +10,7 @@ import { Trip } from '../../database/models/trip.model';
 import { VehicleCategory } from '../../database/models/vehicle-category.model';
 import {
   AcType,
+  BookingCategory,
   CancellationType,
   DailyShiftType,
   OutstationTripType,
@@ -136,7 +137,15 @@ export class TripsService {
     };
   }
 
-  async createBooking(employeeId: string, dto: CreateTripDto) {
+  async createBooking(
+    user: { id: string; role: UserRole },
+    dto: CreateTripDto,
+  ) {
+    const employeeId = user.id;
+    const isPublic = user.role === UserRole.PUBLIC;
+
+    if (isPublic) dto.bookingCategory = BookingCategory.PERSONAL;
+
     const category = await this.categoryModel.findByPk(dto.requestedCategoryId);
     if (!category)
       throw new NotFoundException('Selected vehicle category not found');
@@ -152,15 +161,23 @@ export class TripsService {
       throw new BadRequestException('Selected travel service is unavailable');
     }
 
+    if (isPublic && service.code === 'CORPORATE_DAILY') {
+      throw new BadRequestException(
+        'Corporate daily packages are for registered corporate employees',
+      );
+    }
+
     let rentalPkg: RentalPackage | null = null;
     if (service.code === 'INTRACITY_ROUND') {
       if (!dto.rentalPackageId) {
-        throw new BadRequestException('Please select an Hourly / Km Package for Intracity Round Trip');
+        throw new BadRequestException(
+          'Please select an Hourly / Km Package for Intracity Round Trip',
+        );
       }
       rentalPkg = await this.rentalModel.findByPk(dto.rentalPackageId);
-      if (!rentalPkg) throw new NotFoundException('Selected rental package not found');
+      if (!rentalPkg)
+        throw new NotFoundException('Selected rental package not found');
     }
-
 
     const firstPickup = new Date(dto.pickupTime);
     if (isNaN(firstPickup.getTime())) {
@@ -170,10 +187,19 @@ export class TripsService {
       throw new BadRequestException('Pickup time cannot be in the past');
     }
 
-    const distanceKm = dto.estimatedDistanceKm && dto.estimatedDistanceKm > 0 ? dto.estimatedDistanceKm : 12;
+    const distanceKm =
+      dto.estimatedDistanceKm && dto.estimatedDistanceKm > 0
+        ? dto.estimatedDistanceKm
+        : 12;
 
     if (service.code === 'CORPORATE_DAILY' && dto.subscriptionEndDate) {
-      return this.createCorporateDailySubscription(employeeId, dto, category, service, distanceKm);
+      return this.createCorporateDailySubscription(
+        employeeId,
+        dto,
+        category,
+        service,
+        distanceKm,
+      );
     }
 
     const fareInfo = this.computeFareEstimate({
@@ -214,8 +240,14 @@ export class TripsService {
       remarks: dto.remarks?.trim() || null,
       rentalPackageId: rentalPkg?.id || null,
       flightNumber: dto.flightNumber?.toUpperCase().trim() || null,
-      outstationType: service.code === 'OUTSTATION' ? dto.outstationType || OutstationTripType.ROUND_TRIP : null,
-      returnDate: service.code === 'OUTSTATION' ? dto.returnDate || dto.journeyDate : null,
+      outstationType:
+        service.code === 'OUTSTATION'
+          ? dto.outstationType || OutstationTripType.ROUND_TRIP
+          : null,
+      returnDate:
+        service.code === 'OUTSTATION'
+          ? dto.returnDate || dto.journeyDate
+          : null,
       estimatedDistanceKm: fareInfo.billableKm,
       airportTollCharge: fareInfo.airportToll,
       driverBataTotal: fareInfo.driverBata,
@@ -233,15 +265,19 @@ export class TripsService {
     service: ServiceType,
     distanceKm: number,
   ) {
-
     const start = new Date(`${dto.journeyDate}T00:00:00`);
     const end = new Date(`${dto.subscriptionEndDate}T23:59:59`);
     if (end.getTime() < start.getTime()) {
-      throw new BadRequestException('Subscription end date cannot be before start date');
+      throw new BadRequestException(
+        'Subscription end date cannot be before start date',
+      );
     }
-    const diffDays = Math.round((end.getTime() - start.getTime()) / (24 * 60 * 60 * 1000)) + 1;
+    const diffDays =
+      Math.round((end.getTime() - start.getTime()) / (24 * 60 * 60 * 1000)) + 1;
     if (diffDays > 35) {
-      throw new BadRequestException('Monthly Corporate Daily Package supports up to 35 days per subscription');
+      throw new BadRequestException(
+        'Monthly Corporate Daily Package supports up to 35 days per subscription',
+      );
     }
     const skipDays = dto.skipWeekdays ?? [0, 6]; // Default skip Sunday (0) & Saturday (6)
     const shiftType = dto.dailyShiftType || DailyShiftType.PICKUP_ONLY;
@@ -251,11 +287,14 @@ export class TripsService {
     const loginMins = pickupBaseDate.getMinutes();
     const createdTrips: Trip[] = [];
     const cursor = new Date(start);
-    
-    while (cursor <= end){
-       if (!skipDays.includes(cursor.getDay())) {
+
+    while (cursor <= end) {
+      if (!skipDays.includes(cursor.getDay())) {
         const dateStr = cursor.toISOString().split('T')[0];
-        if (shiftType === DailyShiftType.PICKUP_ONLY || shiftType === DailyShiftType.BOTH_WAYS) {
+        if (
+          shiftType === DailyShiftType.PICKUP_ONLY ||
+          shiftType === DailyShiftType.BOTH_WAYS
+        ) {
           const morningPickup = new Date(cursor);
           morningPickup.setHours(loginHours, loginMins, 0, 0);
           if (morningPickup.getTime() >= Date.now() - 5 * 60 * 1000) {
@@ -278,14 +317,17 @@ export class TripsService {
               passengerCount: dto.passengerCount,
               journeyDate: dateStr,
               pickupTime: morningPickup,
-              estimatedEndTime: new Date(morningPickup.getTime() + 2 * 60 * 60 * 1000),
+              estimatedEndTime: new Date(
+                morningPickup.getTime() + 2 * 60 * 60 * 1000,
+              ),
               pickupAddress: dto.pickupAddress.trim(),
               pickupLat: dto.pickupLat ?? null,
               pickupLng: dto.pickupLng ?? null,
               dropAddress: dto.dropAddress.trim(),
               dropLat: dto.dropLat ?? null,
               dropLng: dto.dropLng ?? null,
-              remarks: `[Monthly Roster ${subscriptionGroupId} - Login] ${dto.remarks || ''}`.trim(),
+              remarks:
+                `[Monthly Roster ${subscriptionGroupId} - Login] ${dto.remarks || ''}`.trim(),
               subscriptionGroupId,
               dailyShiftType: shiftType,
               estimatedDistanceKm: fare.billableKm,
@@ -295,8 +337,13 @@ export class TripsService {
             createdTrips.push(t);
           }
         }
-        if (shiftType === DailyShiftType.DROP_ONLY || shiftType === DailyShiftType.BOTH_WAYS) {
-          const [retH, retM] = (dto.returnPickupTimeOnly || '18:30').split(':').map(Number);
+        if (
+          shiftType === DailyShiftType.DROP_ONLY ||
+          shiftType === DailyShiftType.BOTH_WAYS
+        ) {
+          const [retH, retM] = (dto.returnPickupTimeOnly || '18:30')
+            .split(':')
+            .map(Number);
           const eveningPickup = new Date(cursor);
           eveningPickup.setHours(retH || 18, retM || 30, 0, 0);
           if (eveningPickup.getTime() >= Date.now() - 5 * 60 * 1000) {
@@ -320,14 +367,25 @@ export class TripsService {
               passengerCount: dto.passengerCount,
               journeyDate: dateStr,
               pickupTime: eveningPickup,
-              estimatedEndTime: new Date(eveningPickup.getTime() + 2 * 60 * 60 * 1000),
-              pickupAddress: isBoth ? dto.dropAddress.trim() : dto.pickupAddress.trim(),
-              pickupLat: isBoth ? dto.dropLat ?? null : dto.pickupLat ?? null,
-              pickupLng: isBoth ? dto.dropLng ?? null : dto.pickupLng ?? null,
-              dropAddress: isBoth ? dto.pickupAddress.trim() : dto.dropAddress.trim(),
-              dropLat: isBoth ? dto.pickupLat ?? null : dto.dropLat ?? null,
-              dropLng: isBoth ? dto.pickupLng ?? null : dto.dropLng ?? null,
-              remarks: `[Monthly Roster ${subscriptionGroupId} - Logout] ${dto.remarks || ''}`.trim(),
+              estimatedEndTime: new Date(
+                eveningPickup.getTime() + 2 * 60 * 60 * 1000,
+              ),
+              pickupAddress: isBoth
+                ? dto.dropAddress.trim()
+                : dto.pickupAddress.trim(),
+              pickupLat: isBoth
+                ? (dto.dropLat ?? null)
+                : (dto.pickupLat ?? null),
+              pickupLng: isBoth
+                ? (dto.dropLng ?? null)
+                : (dto.pickupLng ?? null),
+              dropAddress: isBoth
+                ? dto.pickupAddress.trim()
+                : dto.dropAddress.trim(),
+              dropLat: isBoth ? (dto.pickupLat ?? null) : (dto.dropLat ?? null),
+              dropLng: isBoth ? (dto.pickupLng ?? null) : (dto.dropLng ?? null),
+              remarks:
+                `[Monthly Roster ${subscriptionGroupId} - Logout] ${dto.remarks || ''}`.trim(),
               subscriptionGroupId,
               dailyShiftType: shiftType,
               estimatedDistanceKm: fare.billableKm,
@@ -337,11 +395,13 @@ export class TripsService {
             createdTrips.push(t);
           }
         }
-       }
+      }
       cursor.setDate(cursor.getDate() + 1);
     }
     if (createdTrips.length === 0) {
-      throw new BadRequestException('No valid working days found in the selected date range');
+      throw new BadRequestException(
+        'No valid working days found in the selected date range',
+      );
     }
     return this.findTripById(createdTrips[0].id);
   }
@@ -682,6 +742,7 @@ export class TripsService {
   async getDriverTrips(driverId: string) {
     return this.tripModel.findAll({
       where: { driverId },
+      attributes: { exclude: ['startOtp'] },
       include: [
         {
           model: User,
@@ -711,7 +772,7 @@ export class TripsService {
     trip.status = TripStatus.DRIVER_ARRIVED;
     await trip.save();
 
-    return this.findTripById(trip.id);
+    return this.stripOtp(await this.findTripById(trip.id))
   }
 
   async verifyOtpAndStartTrip(tripId: string, driverId: string, otp: string) {
@@ -761,7 +822,7 @@ export class TripsService {
     trip.status = TripStatus.IN_PROGRESS;
     await trip.save();
 
-    return this.findTripById(trip.id);
+    return this.stripOtp(await this.findTripById(trip.id))
   }
 
   async completeTrip(tripId: string, driverId: string, dto?: CompleteTripDto) {
@@ -770,7 +831,9 @@ export class TripsService {
       throw new ForbiddenException('You are not assigned to this trip');
     }
     if (trip.status !== TripStatus.IN_PROGRESS) {
-      throw new BadRequestException('Only an IN_PROGRESS trip can be marked as completed');
+      throw new BadRequestException(
+        'Only an IN_PROGRESS trip can be marked as completed',
+      );
     }
 
     const now = new Date();
@@ -778,7 +841,9 @@ export class TripsService {
     const endOdo = dto?.endOdometer ?? null;
 
     if (startOdo !== null && endOdo !== null && endOdo < startOdo) {
-      throw new BadRequestException('End odometer cannot be less than start odometer');
+      throw new BadRequestException(
+        'End odometer cannot be less than start odometer',
+      );
     }
 
     const actualKm =
@@ -798,19 +863,32 @@ export class TripsService {
       const pkgBase = isAc ? pkg.acPackagePrice : pkg.nonAcPackagePrice;
       const extraKm = Math.max(0, actualKm - pkg.includedKm);
       const elapsedHrs = trip.tripStartedAt
-        ? Math.max(0, (now.getTime() - new Date(trip.tripStartedAt).getTime()) / (60 * 60 * 1000))
+        ? Math.max(
+            0,
+            (now.getTime() - new Date(trip.tripStartedAt).getTime()) /
+              (60 * 60 * 1000),
+          )
         : pkg.includedHours;
       const extraHrs = Math.max(0, Math.ceil(elapsedHrs - pkg.includedHours));
-      subtotal = pkgBase + extraKm * pkg.extraKmRate + extraHrs * pkg.extraHourRate;
+      subtotal =
+        pkgBase + extraKm * pkg.extraKmRate + extraHrs * pkg.extraHourRate;
     } else if (serviceCode === 'OUTSTATION' && category) {
       const rate = isAc ? category.acRatePerKm : category.nonAcRatePerKm;
-      const billableKm = Math.max(actualKm, trip.estimatedDistanceKm || category.outstationMinKmPerDay);
-      subtotal = billableKm * rate + (trip.driverBataTotal || category.driverBataPerDay || 0);
+      const billableKm = Math.max(
+        actualKm,
+        trip.estimatedDistanceKm || category.outstationMinKmPerDay,
+      );
+      subtotal =
+        billableKm * rate +
+        (trip.driverBataTotal || category.driverBataPerDay || 0);
     } else if (category) {
       const baseFare = isAc ? category.acBaseFare : category.nonAcBaseFare;
       const rate = isAc ? category.acRatePerKm : category.nonAcRatePerKm;
       const extraKm = Math.max(0, actualKm - category.baseIncludedKm);
-      const airportToll = serviceCode === 'AIRPORT_BUSINESS' ? trip.airportTollCharge || category.airportTollFee : 0;
+      const airportToll =
+        serviceCode === 'AIRPORT_BUSINESS'
+          ? trip.airportTollCharge || category.airportTollFee
+          : 0;
       subtotal = baseFare + extraKm * rate + airportToll;
     } else {
       subtotal = Number(((trip.estimatedFare || 0) / 1.05).toFixed(2));
@@ -830,7 +908,7 @@ export class TripsService {
     trip.status = TripStatus.COMPLETED;
     await trip.save();
 
-    return this.findTripById(trip.id);
+    return this.stripOtp(await this.findTripById(trip.id))
   }
 
   async rateTrip(tripId: string, employeeId: string, dto: RateTripDto) {
@@ -884,5 +962,11 @@ export class TripsService {
     const code = `STL-${cleanDate}-${rand}`;
     const exists = await this.tripModel.findOne({ where: { tripCode: code } });
     return exists ? this.generateTripCode(journeyDate) : code;
+  }
+
+  private stripOtp(trip: Trip) {
+    const json = trip.toJSON();
+    delete json.startOtp;
+    return json;
   }
 }
