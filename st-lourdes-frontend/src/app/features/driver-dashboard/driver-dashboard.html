@@ -1,6 +1,6 @@
 <div>
   <!-- Driver Header & Live Duty Toggle -->
-  <div class="card card-classic p-4 mb-4 border-start border-4 border-success">
+  <!-- <div class="card card-classic p-4 mb-4 border-start border-4 border-success">
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
       <div class="d-flex align-items-center gap-3">
         @if (auth.currentUser()?.profilePhotoUrl) {
@@ -38,6 +38,30 @@
         </button>
       </div>
     </div>
+  </div> -->
+
+  <div class="duty-bar mb-3" [class.off]="!isOnDuty()">
+    <div class="d-flex align-items-center gap-3" style="min-width: 0">
+      @if (auth.currentUser()?.profilePhotoUrl) {
+        <img
+          [src]="auth.currentUser()?.profilePhotoUrl"
+          alt=""
+          class="rounded-circle"
+          style="width: 46px; height: 46px; object-fit: cover; border: 2px solid #fff"
+        />
+      } @else {
+        <i class="bi bi-person-circle fs-2"></i>
+      }
+      <div>
+        <div class="fw-bold">{{ isOnDuty() ? 'You are ON DUTY' : 'You are OFF DUTY' }}</div>
+        <small style="opacity: 0.9"
+          >{{ auth.currentUser()?.licenseNo }} • {{ auth.currentUser()?.mobile }}</small
+        >
+      </div>
+    </div>
+    <button class="btn btn-cta btn-sm" (click)="toggleDuty()">
+      <i class="bi bi-power"></i> {{ isOnDuty() ? 'Go off duty' : 'Go on duty' }}
+    </button>
   </div>
 
   @if (toastMsg()) {
@@ -279,34 +303,42 @@
       @if (completedRides().length === 0) {
         <p class="text-muted small mb-0">No completed trips yet.</p>
       } @else {
-        <div class="table-responsive">
-          <table class="table table-hover align-middle mb-0">
-            <thead class="table-light small text-uppercase">
+        <div class="table-wrap">
+          <table class="data-table card-table">
+            <thead>
               <tr>
-                <th>Trip Code</th>
+                <th>Trip</th>
                 <th>Passenger</th>
-                <th>Distance & Timings</th>
-                <th>Final Invoice Total</th>
-                <th>Passenger Rating</th>
+                <th>Distance & time</th>
+                <th class="col-num">Total</th>
+                <th>Rating</th>
               </tr>
             </thead>
-            <tbody class="small">
+            <tbody>
               @for (c of completedRides(); track c.id) {
                 <tr>
-                  <td class="fw-bold font-monospace text-stl-navy">{{ c.tripCode }}</td>
-                  <td>{{ c.employee?.name }} ({{ c.passengerCount }} Pax)</td>
-                  <td>
-                    <div>{{ c.actualDistanceKm || c.estimatedDistanceKm }} km</div>
-                    <small class="text-muted">{{
-                      c.tripCompletedAt | date: 'dd MMM, hh:mm a'
-                    }}</small>
+                  <td data-label="Trip">
+                    <span class="cell-main font-monospace">{{ c.tripCode }}</span>
                   </td>
-                  <td class="fw-bold text-success">₹{{ c.finalTotalAmount || c.estimatedFare }}</td>
-                  <td>
+                  <td data-label="Passenger">
+                    <span class="cell-main">{{ c.employee?.name }}</span
+                    ><span class="cell-sub">{{ c.passengerCount }} pax</span>
+                  </td>
+                  <td data-label="Distance">
+                    <span class="cell-main"
+                      >{{ c.actualDistanceKm || c.estimatedDistanceKm }} km</span
+                    ><span class="cell-sub">{{ c.tripCompletedAt | date: 'dd MMM, hh:mm a' }}</span>
+                  </td>
+                  <td data-label="Total" class="col-num">
+                    <span class="cell-main">₹{{ c.finalTotalAmount || c.estimatedFare }}</span>
+                  </td>
+                  <td data-label="Rating">
                     @if (c.rating) {
-                      <span class="badge bg-warning text-dark">{{ c.rating }} / 5 ★</span>
+                      <span class="chip chip-warn"
+                        ><i class="bi bi-star-fill"></i> {{ c.rating }}/5</span
+                      >
                     } @else {
-                      <span class="text-muted">Not rated yet</span>
+                      <span class="cell-sub">Not rated yet</span>
                     }
                   </td>
                 </tr>

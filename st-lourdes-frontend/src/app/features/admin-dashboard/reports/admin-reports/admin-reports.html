@@ -1,0 +1,314 @@
+<div class="card card-classic p-3 p-md-4">
+  <div class="toolbar">
+    <div>
+      <h5 class="brand-serif mb-0">Trip & Billing Report</h5>
+      <small class="text-muted"
+        >{{ months[month() - 1] }} {{ year() }} • {{ filtered().length }} of
+        {{ rows().length }} trips</small
+      >
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <select
+        class="form-select"
+        style="width: auto"
+        [value]="month()"
+        (change)="month.set(+$any($event.target).value); load()"
+      >
+        @for (m of months; track $index) {
+          <option [value]="$index + 1">{{ m }}</option>
+        }
+      </select>
+      <select
+        class="form-select"
+        style="width: auto"
+        [value]="year()"
+        (change)="year.set(+$any($event.target).value); load()"
+      >
+        @for (y of years; track y) {
+          <option [value]="y">{{ y }}</option>
+        }
+      </select>
+      <button class="btn btn-violet d-md-none" (click)="filtersOpen.set(!filtersOpen())">
+        <i class="bi bi-funnel-fill"></i> Filters
+        @if (activeFilters().length) {
+          <span class="chip chip-coral">{{ activeFilters().length }}</span>
+        }
+      </button>
+      <button class="btn btn-cta" (click)="exportCsv()" [disabled]="!filtered().length">
+        <i class="bi bi-download"></i><span class="d-none d-sm-inline">Export CSV</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- KPIs (follow the filters) -->
+  <div class="kpi-grid">
+    <div class="pulse-item" style="--accent: var(--stl-lagoon)">
+      <b>{{ kpi().total }}</b><span>Trips</span>
+    </div>
+    <div class="pulse-item" style="--accent: var(--stl-green)">
+      <b>{{ kpi().completed }}</b><span>Completed</span>
+    </div>
+    <div class="pulse-item" style="--accent: var(--stl-violet)">
+      <b>{{ kpi().active }}</b><span>Active / pending</span>
+    </div>
+    <div class="pulse-item" style="--accent: var(--stl-red)">
+      <b>{{ kpi().chargeable }}</b><span>Chargeable cancels</span>
+    </div>
+    <div class="pulse-item" style="--accent: var(--stl-green)">
+      <b>{{ kpi().free }}</b><span>Free cancels</span>
+    </div>
+    <div class="pulse-item" style="--accent: var(--stl-sunset)">
+      <b>₹{{ kpi().waiting | number: '1.0-0' }}</b
+      ><span>Waiting charges</span>
+    </div>
+    <div class="pulse-item" style="--accent: var(--stl-lagoon)">
+      <b>₹{{ kpi().revenue | number: '1.0-0' }}</b
+      ><span>Revenue (completed)</span>
+    </div>
+  </div>
+
+  <!-- Column filters -->
+  <div class="filter-grid" [class.open]="filtersOpen()">
+    <div style="grid-column: 1 / -1">
+      <label class="form-label small mb-1">Search</label>
+      <div class="search-box" style="max-width: none">
+        <i class="bi bi-search"></i>
+        <input
+          class="form-control"
+          placeholder="Trip code, employee, department, driver, vehicle…"
+          [value]="search()"
+          (input)="set(search, $any($event.target).value)"
+        />
+      </div>
+    </div>
+    <div>
+      <label class="form-label small mb-1">From</label
+      ><input
+        type="date"
+        class="form-control"
+        [value]="from()"
+        (change)="set(from, $any($event.target).value)"
+      />
+    </div>
+    <div>
+      <label class="form-label small mb-1">To</label
+      ><input
+        type="date"
+        class="form-control"
+        [value]="to()"
+        (change)="set(to, $any($event.target).value)"
+      />
+    </div>
+    <div>
+      <label class="form-label small mb-1">Status</label>
+      <select
+        class="form-select"
+        [value]="status()"
+        (change)="set(status, $any($event.target).value)"
+      >
+        <option value="">All</option>
+        <option value="PENDING">Pending</option>
+        <option value="ASSIGNED">Assigned</option>
+        <option value="DRIVER_ARRIVED">Arrived</option>
+        <option value="IN_PROGRESS">On ride</option>
+        <option value="COMPLETED">Completed</option>
+        <option value="CANCELLED">Cancelled</option>
+      </select>
+    </div>
+    <div>
+      <label class="form-label small mb-1">Billing</label>
+      <select
+        class="form-select"
+        [value]="booking()"
+        (change)="set(booking, $any($event.target).value)"
+      >
+        <option value="">All</option>
+        <option value="CORPORATE">Corporate</option>
+        <option value="PERSONAL">Personal</option>
+      </select>
+    </div>
+    <div>
+      <label class="form-label small mb-1">Service</label>
+      <select
+        class="form-select"
+        [value]="service()"
+        (change)="set(service, $any($event.target).value)"
+      >
+        <option value="">All</option>
+        @for (s of serviceOptions(); track s) {
+          <option [value]="s">{{ s }}</option>
+        }
+      </select>
+    </div>
+    <div>
+      <label class="form-label small mb-1">Cancellation</label>
+      <select
+        class="form-select"
+        [value]="cancelType()"
+        (change)="set(cancelType, $any($event.target).value)"
+      >
+        <option value="">All</option>
+        <option value="FREE">Free</option>
+        <option value="CHARGEABLE">Chargeable</option>
+        <option value="NONE">Not cancelled</option>
+      </select>
+    </div>
+    <div>
+      <label class="form-label small mb-1">Driver</label>
+      <select
+        class="form-select"
+        [value]="driver()"
+        (change)="set(driver, $any($event.target).value)"
+      >
+        <option value="">All</option>
+        @for (d of driverOptions(); track d) {
+          <option [value]="d">{{ d }}</option>
+        }
+      </select>
+    </div>
+    <div>
+      <label class="form-label small mb-1">Vehicle</label>
+      <select
+        class="form-select"
+        [value]="vehicle()"
+        (change)="set(vehicle, $any($event.target).value)"
+      >
+        <option value="">All</option>
+        @for (v of vehicleOptions(); track v) {
+          <option [value]="v">{{ v }}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  @if (activeFilters().length) {
+    <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+      @for (f of activeFilters(); track f.label) {
+        <button class="chip chip-violet border-0" (click)="f.clear()">
+          {{ f.label }} <i class="bi bi-x-lg"></i>
+        </button>
+      }
+      <button class="btn btn-secondary btn-sm" (click)="clearAll()">
+        <i class="bi bi-eraser-fill"></i> Clear all
+      </button>
+    </div>
+  }
+
+  @if (error()) {
+    <div class="alert alert-danger py-2 small">{{ error() }}</div>
+  }
+
+  @if (loading()) {
+    <div class="empty-state">
+      <span class="spinner-border spinner-border-sm me-2"></span>Loading report…
+    </div>
+  } @else if (filtered().length === 0) {
+    <div class="empty-state"><i class="bi bi-funnel"></i>No trips match these filters.</div>
+  } @else {
+    <div class="table-wrap">
+      <table class="data-table card-table">
+        <thead>
+          <tr>
+            <th class="sortable" (click)="sortBy('tripCode')">
+              Trip <i class="bi" [class]="icon('tripCode')"></i>
+            </th>
+            <th class="sortable" (click)="sortBy('employee')">
+              Employee <i class="bi" [class]="icon('employee')"></i>
+            </th>
+            <th class="sortable" (click)="sortBy('service')">
+              Service <i class="bi" [class]="icon('service')"></i>
+            </th>
+            <th class="sortable" (click)="sortBy('driver')">
+              Vehicle / driver <i class="bi" [class]="icon('driver')"></i>
+            </th>
+            <th class="sortable" (click)="sortBy('status')">
+              Status <i class="bi" [class]="icon('status')"></i>
+            </th>
+            <th class="sortable col-num" (click)="sortBy('waiting')">
+              Waiting <i class="bi" [class]="icon('waiting')"></i>
+            </th>
+            <th class="sortable col-num" (click)="sortBy('amount')">
+              Amount <i class="bi" [class]="icon('amount')"></i>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (t of paged(); track t.id) {
+            <tr>
+              <td data-label="Trip">
+                <span class="cell-main font-monospace">{{ t.tripCode }}</span><span
+                  class="cell-sub"
+                  >{{ t.pickupTime | date: 'dd MMM yyyy, hh:mm a' }}</span
+                >
+              </td>
+              <td data-label="Employee">
+                <span class="cell-main">{{ t.employee?.name }}</span><span class="cell-sub"
+                  >{{ t.employee?.department || '—' }} • {{ t.employee?.employeeId || '—' }}</span
+                >
+              </td>
+              <td data-label="Service">
+                <span class="cell-main">{{ t.serviceType?.name }}</span><span class="cell-sub"
+                  ><app-chip [value]="t.bookingCategory"
+                /></span>
+              </td>
+              <td data-label="Vehicle / driver">
+                <span class="cell-main font-monospace">{{ t.vehicle?.vehicleNo || '—' }}</span><span
+                  class="cell-sub"
+                  >{{ t.driver?.name || '—' }}</span
+                >
+              </td>
+              <td data-label="Status">
+                <app-chip [value]="t.status" />
+                @if (t.cancellationType) {
+                  <app-chip [value]="t.cancellationType" />
+                }
+              </td>
+              <td data-label="Waiting" class="col-num">
+                <span class="cell-main">₹{{ t.waitingCharges || 0 | number: '1.0-2' }}</span>
+              </td>
+              <td data-label="Amount" class="col-num">
+                <span class="cell-main">₹{{ amount(t) | number: '1.0-2' }}</span>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="pager">
+      <div class="d-flex align-items-center gap-2">
+        <small class="text-muted">Rows</small>
+        <select
+          class="form-select form-select-sm"
+          style="width: auto"
+          [value]="pageSize()"
+          (change)="pageSize.set(+$any($event.target).value); page.set(1)"
+        >
+          <option value="10">10</option>
+          <option value="25">25</option>
+          <option value="50">50</option>
+          <option value="100">100</option>
+        </select>
+      </div>
+      <small class="text-muted">{{ pageStart() }}–{{ pageEnd() }} of {{ filtered().length }}</small>
+      <div class="d-flex gap-2">
+        <button
+          class="btn btn-primary btn-sm btn-icon"
+          title="Previous page"
+          [disabled]="safePage() <= 1"
+          (click)="page.set(safePage() - 1)"
+        >
+          <i class="bi bi-chevron-left"></i>
+        </button>
+        <button
+          class="btn btn-primary btn-sm btn-icon"
+          title="Next page"
+          [disabled]="safePage() >= totalPages()"
+          (click)="page.set(safePage() + 1)"
+        >
+          <i class="bi bi-chevron-right"></i>
+        </button>
+      </div>
+    </div>
+  }
+</div>
