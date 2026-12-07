@@ -236,3 +236,86 @@ body .btn:disabled, body .btn.disabled, body fieldset:disabled .btn {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* ============ 8. DATA TABLES ============ */
+.table-wrap {
+  background: #fff; border: 1px solid var(--stl-line); border-radius: 16px; overflow: auto;
+  max-height: min(70vh, 680px); box-shadow: var(--shadow-sm);
+}
+.data-table { width: 100%; margin: 0; border-collapse: separate; border-spacing: 0; font-size: 0.9rem; }
+.data-table thead th {
+  position: sticky; top: 0; z-index: 2; background: #0b5a62; color: #fff; border: 0;
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase;
+  padding: 0.9rem 1rem; white-space: nowrap; text-align: left;
+}
+.data-table thead th.sortable { cursor: pointer; user-select: none; }
+.data-table thead th.sortable:hover { background: #0a6d77; }
+.data-table tbody td { padding: 0.85rem 1rem; vertical-align: middle; border-bottom: 1px solid var(--stl-line); background: #fff; }
+.data-table tbody tr:nth-child(even) td { background: #fffaf4; }
+.data-table tbody tr:hover td { background: #fdeedd; }
+.data-table tbody tr:last-child td { border-bottom: 0; }
+/* same class on <th> and <td> = header and cells always line up */
+.data-table .col-actions { width: 1%; white-space: nowrap; text-align: right; }
+.data-table .col-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cell-main { display: block; font-weight: 700; color: var(--stl-ink); }
+.cell-sub { display: block; font-size: 0.78rem; color: var(--stl-muted); margin-top: 1px; }
+.truncate { display: block; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.empty-state { padding: 2.5rem 1rem; text-align: center; color: var(--stl-muted); }
+.empty-state i { font-size: 2rem; color: var(--stl-lagoon); display: block; margin-bottom: 0.4rem; }
+
+/* icon buttons: icon only on desktop, icon + text inside mobile cards */
+body .btn-icon { width: 38px; padding: 0; }
+body .btn-icon.btn-sm { width: 34px; min-height: 34px; }
+.btn-txt { display: none; }
+
+@media (max-width: 767.98px) {
+  .card-table thead { display: none; }
+  .card-table, .card-table tbody, .card-table tr { display: block; width: 100%; }
+  .card-table tr { margin-bottom: 0.8rem; padding: 0.35rem 0; background: #fff; border: 1px solid var(--stl-line); border-radius: 14px; box-shadow: var(--shadow-sm); }
+  .card-table td { display: grid; grid-template-columns: 38% 1fr; gap: 0.15rem 0.75rem; padding: 0.5rem 0.9rem; border: 0 !important; background: transparent !important; }
+  .card-table td::before {
+    content: attr(data-label); grid-column: 1; grid-row: 1 / span 6; padding-top: 0.15rem;
+    font-size: 0.7rem; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; color: var(--stl-muted);
+  }
+  .card-table td > * { grid-column: 2; }
+  .card-table td.col-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.3rem; padding-top: 0.75rem; border-top: 1px dashed var(--stl-line) !important; }
+  .card-table td.col-actions::before { display: none; }
+  .card-table .truncate { max-width: none; white-space: normal; }
+  .card-table .btn-icon { width: auto; padding: 0 0.9rem; }
+  .card-table .btn-txt { display: inline; }
+  .table-wrap { max-height: none; overflow: visible; border: 0; background: transparent; box-shadow: none; border-radius: 0; }
+}
+
+/* ============ 9. CHIPS, TOOLBAR, FILTERS, PAGER ============ */
+.chip { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.28rem 0.65rem; border-radius: 999px; font-size: 0.72rem; font-weight: 800; white-space: nowrap; color: #fff; }
+.chip-teal { background: var(--stl-lagoon); } .chip-violet { background: var(--stl-violet); }
+.chip-green { background: var(--stl-green); } .chip-red { background: var(--stl-red); }
+.chip-coral { background: var(--stl-sunset); } .chip-slate { background: var(--stl-slate); }
+.chip-warn { background: var(--stl-tangerine); color: var(--stl-ink); }
+
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; margin-bottom: 0.9rem; }
+.search-box { position: relative; flex: 1 1 220px; max-width: 400px; }
+.search-box i { position: absolute; left: 0.9rem; top: 50%; transform: translateY(-50%); color: var(--stl-muted); }
+.search-box input { padding-left: 2.4rem; }
+
+.filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.75rem; align-items: end; margin-bottom: 0.9rem; }
+@media (max-width: 767.98px) {
+  .filter-grid { display: none; }
+  .filter-grid.open { display: grid; grid-template-columns: 1fr 1fr; }
+}
+.pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 0.9rem; }
+
+/* ============ 10. STATUS SCAN ============ */
+.pulse-card { height: 100%; background: #fff; border: 1px solid var(--stl-line); border-top: 5px solid var(--accent, var(--stl-lagoon)); border-radius: 18px; padding: 1rem 1.1rem; box-shadow: var(--shadow-sm); }
+.pulse-title { display: flex; align-items: center; gap: 0.5rem; font-weight: 800; margin-bottom: 0.8rem; color: var(--accent, var(--stl-lagoon)); }
+.pulse-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.6rem; }
+.pulse-item { background: var(--stl-sand); border-radius: 12px; padding: 0.6rem 0.8rem; }
+.pulse-item b { display: block; font-size: 1.55rem; line-height: 1.1; color: var(--accent, var(--stl-ink)); }
+.pulse-item span { font-size: 0.74rem; font-weight: 600; color: var(--stl-muted); }
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.6rem; margin-bottom: 1rem; }
+
+/* ============ 11. MISC ============ */
+.stars i { font-size: 1.3rem; color: #cfc4b8; cursor: pointer; }
+.stars i:hover { color: var(--stl-tangerine); }
+.duty-bar { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; padding: 0.9rem 1rem; border-radius: 16px; color: #fff; background: var(--stl-green); }
+.duty-bar.off { background: var(--stl-slate); }
