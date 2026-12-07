@@ -3,6 +3,8 @@ import { AuthService } from '../../core/services/auth-service';
 import { Trip } from '../../core/models/trip.model';
 import { TripService } from '../../core/services/trip-service';
 import { DatePipe } from '@angular/common';
+import { ActivatedRoute } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 @Component({
   imports: [DatePipe],
@@ -13,6 +15,7 @@ import { DatePipe } from '@angular/common';
 export class DriverDashboard {
   auth = inject(AuthService);
   private tripsApi = inject(TripService);
+  private route = inject(ActivatedRoute);
 
   activeTab = signal<'ACTIVE' | 'COMPLETED'>('ACTIVE');
   trips = signal<Trip[]>([]);
@@ -29,6 +32,13 @@ export class DriverDashboard {
     this.trips().filter((t) => ['ASSIGNED', 'DRIVER_ARRIVED', 'IN_PROGRESS'].includes(t.status)),
   );
   completedRides = computed(() => this.trips().filter((t) => t.status === 'COMPLETED'));
+
+  constructor() {
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((p) => {
+      const t = p.get('tab');
+      if (t === 'ACTIVE' || t === 'COMPLETED') this.activeTab.set(t);
+    });
+  }
 
   ngOnInit() {
     this.loadMyTrips();

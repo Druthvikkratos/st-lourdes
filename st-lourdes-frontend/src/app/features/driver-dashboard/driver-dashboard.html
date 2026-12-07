@@ -1,4 +1,4 @@
-<div class="container py-4">
+<div>
   <!-- Driver Header & Live Duty Toggle -->
   <div class="card card-classic p-4 mb-4 border-start border-4 border-success">
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
@@ -52,32 +52,6 @@
       <button type="button" class="btn-close btn-sm" (click)="errorMsg.set('')"></button>
     </div>
   }
-
-  <!-- Tabs -->
-  <ul class="nav nav-pills mb-4 gap-2">
-    <li class="nav-item">
-      <button
-        class="nav-link"
-        [class.active]="activeTab() === 'ACTIVE'"
-        [class.bg-stl-navy]="activeTab() === 'ACTIVE'"
-        (click)="activeTab.set('ACTIVE')"
-      >
-        <i class="bi bi-steering-wheel me-1"></i> Active & Upcoming Rides ({{
-          activeRides().length
-        }})
-      </button>
-    </li>
-    <li class="nav-item">
-      <button
-        class="nav-link"
-        [class.active]="activeTab() === 'COMPLETED'"
-        [class.bg-stl-navy]="activeTab() === 'COMPLETED'"
-        (click)="activeTab.set('COMPLETED')"
-      >
-        <i class="bi bi-check2-all me-1"></i> Completed Trips ({{ completedRides().length }})
-      </button>
-    </li>
-  </ul>
 
   <!-- TAB 1: ACTIVE & UPCOMING RIDES -->
   @if (activeTab() === 'ACTIVE') {
