@@ -9,14 +9,17 @@ import {
   RentalPackage,
 } from '../../core/models/fleet.model';
 import { User } from '../../core/models/user.model';
-import { MonthlyReportResponse, TripService } from '../../core/services/trip-service';
+import { TripService } from '../../core/services/trip-service';
 import { Trip, TripStatus } from '../../core/models/trip.model';
 import { DatePipe } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Chip } from '../../shared/ui/chip/chip';
+import { interval } from 'rxjs';
+import { AdminReports } from './reports/admin-reports/admin-reports';
 
 @Component({
-  imports: [ReactiveFormsModule, DatePipe],
+  imports: [ReactiveFormsModule, DatePipe, Chip, AdminReports],
   selector: 'app-admin-dashboard',
   styleUrl: './admin-dashboard.css',
   templateUrl: './admin-dashboard.html',
@@ -39,7 +42,6 @@ export class AdminDashboard {
   loadingResources = signal(false);
   assigning = signal(false);
 
-  monthlyReport = signal<MonthlyReportResponse | null>(null);
   categories = signal<VehicleCategory[]>([]);
   vehicles = signal<Vehicle[]>([]);
   users = signal<User[]>([]);
@@ -52,12 +54,80 @@ export class AdminDashboard {
   uploadedProfileUrl = signal<string | null>(null);
   uploadedDocUrl = signal<string | null>(null);
 
+  lastUpdated = signal<Date | null>(null);
+  tripSearch = signal('');
+
   driverCount = computed(() => this.users().filter((u) => u.role === 'DRIVER').length);
   pendingTripsCount = computed(() => this.trips().filter((t) => t.status === 'PENDING').length);
   filteredTrips = computed(() => {
     const f = this.tripFilter();
-    return f === 'ALL' ? this.trips() : this.trips().filter((t) => t.status === f);
+    const q = this.tripSearch().trim().toLowerCase();
+    return this.trips().filter(
+      (t) =>
+        (f === 'ALL' || t.status === f) &&
+        (!q ||
+          [
+            t.tripCode,
+            t.employee?.name,
+            t.employee?.employeeId,
+            t.pickupAddress,
+            t.dropAddress,
+            t.driver?.name,
+            t.vehicle?.vehicleNo,
+          ].some((v) => (v || '').toLowerCase().includes(q))),
+    );
   });
+
+  private sameDay(iso?: string | null) {
+    return !!iso && new Date(iso).toDateString() === new Date().toDateString();
+  }
+
+  stats = computed(() => {
+    const trips = this.trips();
+    const allDrivers = this.users().filter((u) => u.role === 'DRIVER');
+    const drivers = allDrivers.filter((u) => u.isActive);
+    const vehicles = this.vehicles();
+
+    const onRide = trips.filter((t) => t.status === 'IN_PROGRESS');
+    const upcoming = trips.filter((t) => t.status === 'ASSIGNED' || t.status === 'DRIVER_ARRIVED');
+    const ids = (list: Trip[], k: 'driverId' | 'vehicleId') =>
+      new Set(list.map((t) => t[k]).filter(Boolean));
+
+    const busyDrivers = ids([...onRide, ...upcoming], 'driverId');
+    const busyVehicles = ids([...onRide, ...upcoming], 'vehicleId');
+    const available = vehicles.filter((v) => v.isAvailable).length;
+    const onDuty = drivers.filter((d) => d.isOnDuty).length;
+
+    return {
+      pending: trips.filter((t) => t.status === 'PENDING').length,
+      upcoming: upcoming.length,
+      onRide: onRide.length,
+      completedToday: trips.filter(
+        (t) => t.status === 'COMPLETED' && this.sameDay(t.tripCompletedAt),
+      ).length,
+      cancelledToday: trips.filter((t) => t.status === 'CANCELLED' && this.sameDay(t.cancelledAt))
+        .length,
+      totalTrips: trips.length,
+
+      driversOnDuty: onDuty,
+      driversOnRide: ids(onRide, 'driverId').size,
+      driversFree: drivers.filter((d) => d.isOnDuty && !busyDrivers.has(d.id)).length,
+      driversOffDuty: drivers.length - onDuty,
+      driversTotal: allDrivers.length,
+      driversDisabled: allDrivers.length - drivers.length,
+
+      vehiclesAvailable: available,
+      vehiclesOnTrip: ids(onRide, 'vehicleId').size,
+      vehiclesBooked: ids(upcoming, 'vehicleId').size,
+      vehiclesFree: Math.max(
+        0,
+        vehicles.filter((v) => v.isAvailable && !busyVehicles.has(v.id)).length,
+      ),
+      vehiclesMaintenance: vehicles.length - available,
+      vehiclesTotal: vehicles.length,
+    };
+  });
+
   employeeCount = computed(() => this.users().filter((u) => u.role === 'EMPLOYEE').length);
 
   assignForm = this.fb.nonNullable.group({
@@ -114,6 +184,15 @@ export class AdminDashboard {
     extraKmRate: [15, Validators.required],
   });
 
+  refreshLive() {
+    this.tripsApi.getAllTripsForAdmin().subscribe((res) => {
+      this.trips.set(res);
+      this.lastUpdated.set(new Date());
+    });
+    this.api.getUsers().subscribe((res) => this.users.set(res));
+    this.api.getVehicles().subscribe((res) => this.vehicles.set(res));
+  }
+
   constructor() {
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((p) => {
       const tab = p.get('tab');
@@ -122,6 +201,12 @@ export class AdminDashboard {
       else if (tab === 'DISPATCH' || tab === 'FLEET' || tab === 'USERS' || tab === 'SERVICES')
         this.activeTab.set(tab);
     });
+    // keep the status scan live (WebSockets replace this in the live-tracking step)
+    interval(30_000)
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => {
+        if (this.activeTab() === 'DISPATCH' && !this.selectedTripForAssign()) this.refreshLive();
+      });
   }
 
   ngOnInit() {
@@ -129,7 +214,10 @@ export class AdminDashboard {
   }
 
   loadAll() {
-    this.tripsApi.getAllTripsForAdmin().subscribe((res) => this.trips.set(res));
+    this.tripsApi.getAllTripsForAdmin().subscribe((res) => {
+      this.trips.set(res);
+      this.lastUpdated.set(new Date());
+    });
     this.api.getCategories().subscribe((res) => this.categories.set(res));
     this.api.getVehicles().subscribe((res) => this.vehicles.set(res));
     this.api.getUsers().subscribe((res) => this.users.set(res));
@@ -188,68 +276,6 @@ export class AdminDashboard {
 
   openReportsTab() {
     this.activeTab.set('REPORTS');
-    this.tripsApi.getMonthlyReport().subscribe({
-      next: (res) => this.monthlyReport.set(res),
-      error: (err) => this.errorMsg.set(err?.error?.message || 'Failed to load monthly report'),
-    });
-  }
-
-  exportReportCsv() {
-    const rep = this.monthlyReport();
-    if (!rep) {
-      this.errorMsg.set('Report data is still loading. Please wait a second and try again.');
-      return;
-    }
-
-    const headers = [
-      'Trip Code',
-      'Pickup Time',
-      'Employee Name',
-      'Employee ID',
-      'Department',
-      'Booking Category',
-      'Service',
-      'Passengers',
-      'Vehicle No',
-      'Driver Name',
-      'Status',
-      'Cancellation Type',
-      'Waiting Charges (INR)',
-    ];
-
-    const rows = rep.trips.map((t) => [
-      t.tripCode,
-      `"${new Date(t.pickupTime).toLocaleString()}"`,
-      `"${(t.employee?.name || '').replace(/"/g, '""')}"`,
-      t.employee?.employeeId || '',
-      `"${(t.employee?.department || '').replace(/"/g, '""')}"`,
-      t.bookingCategory,
-      `"${(t.serviceType?.name || '').replace(/"/g, '""')}"`,
-      t.passengerCount,
-      t.vehicle?.vehicleNo || '',
-      `"${(t.driver?.name || '').replace(/"/g, '""')}"`,
-      t.status,
-      t.cancellationType || '',
-      t.waitingCharges || 0,
-    ]);
-
-    // Prepend UTF-8 BOM (\uFEFF) so Microsoft Excel opens Unicode/INR cleanly
-    const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute(
-      'download',
-      `St_Lourdes_Trip_Report_${new Date().toISOString().slice(0, 10)}.csv`,
-    );
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    this.toastMsg.set('Monthly trip report downloaded as CSV.');
   }
 
   addVehicle() {

@@ -14,11 +14,12 @@ import {
   Trip,
 } from '../../core/models/trip.model';
 import { Subscription } from 'rxjs';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Chip } from '../../shared/ui/chip/chip';
 
 @Component({
-  imports: [ReactiveFormsModule, DatePipe],
+  imports: [ReactiveFormsModule, DatePipe, Chip],
   selector: 'app-employee-dashboard',
   styleUrl: './employee-dashboard.css',
   templateUrl: './employee-dashboard.html',
@@ -30,6 +31,7 @@ export class EmployeeDashboard {
   private locationApi = inject(LocationService);
   private fb = inject(FormBuilder);
   private route = inject(ActivatedRoute);
+  private router = inject(Router);
 
   @ViewChild('mapContainer') mapContainer?: ElementRef<HTMLDivElement>;
   private map?: L.Map;
@@ -324,7 +326,7 @@ export class EmployeeDashboard {
           );
           this.bookingForm.patchValue({ pickupAddress: '', dropAddress: '', remarks: '' });
           this.refreshTripsAndStats();
-          this.activeTab.set('MY_TRIPS');
+          this.goTab('MY_TRIPS')
         },
         error: (err) => {
           this.submitting.set(false);
@@ -466,5 +468,9 @@ export class EmployeeDashboard {
       </html>
     `);
     win.document.close();
+  }
+
+  goTab(tab: 'BOOK' | 'MY_TRIPS' | 'CANCELLATIONS') {
+    this.router.navigate([], { queryParams: { tab } });
   }
 }
