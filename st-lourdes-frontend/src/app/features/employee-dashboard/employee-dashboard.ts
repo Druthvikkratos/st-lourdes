@@ -14,6 +14,8 @@ import {
   Trip,
 } from '../../core/models/trip.model';
 import { Subscription } from 'rxjs';
+import { ActivatedRoute } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 @Component({
   imports: [ReactiveFormsModule, DatePipe],
@@ -27,6 +29,7 @@ export class EmployeeDashboard {
   private tripsApi = inject(TripService);
   private locationApi = inject(LocationService);
   private fb = inject(FormBuilder);
+  private route = inject(ActivatedRoute);
 
   @ViewChild('mapContainer') mapContainer?: ElementRef<HTMLDivElement>;
   private map?: L.Map;
@@ -154,6 +157,13 @@ export class EmployeeDashboard {
       breakdown: `Est. ${dist} km (Base ₹${base} for ${cat.baseIncludedKm}km + ₹${rate}/km)`,
     };
   });
+
+  constructor() {
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((p) => {
+      const t = p.get('tab');
+      if (t === 'BOOK' || t === 'MY_TRIPS' || t === 'CANCELLATIONS') this.switchTab(t);
+    });
+  }
 
   ngOnInit() {
     this.formSub = this.bookingForm.valueChanges.subscribe(() => {

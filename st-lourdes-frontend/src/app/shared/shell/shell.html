@@ -1,0 +1,88 @@
+<div class="shell">
+  <!-- Desktop sidebar -->
+  <aside class="sidebar d-none d-lg-flex">
+    <a routerLink="/" class="d-flex align-items-center gap-2 text-decoration-none text-white mb-4 px-1">
+      <span class="brand-mark"><i class="bi bi-compass-fill"></i></span>
+      <span>
+        <span class="brand-serif fw-bold fs-5 d-block lh-1">St. Lourde’s</span>
+        <small class="text-white-50" style="font-size: 0.68rem; letter-spacing: 1px">TOURS & TRAVELS</small>
+      </span>
+    </a>
+
+    @for (item of items(); track item.tab) {
+      <a class="side-link" [class.active]="isActive(item)"
+         [routerLink]="item.path" [queryParams]="{ tab: item.tab }">
+        <i class="bi" [class]="item.icon"></i> {{ item.label }}
+      </a>
+    }
+
+    <div class="side-user">
+      <div class="fw-bold">{{ auth.currentUser()?.name }}</div>
+      <small class="text-white-50 d-block mb-2">{{ roleLabel() }}</small>
+      <button class="btn btn-cta btn-sm w-100" (click)="logout()">
+        <i class="bi bi-box-arrow-right"></i> Logout
+      </button>
+    </div>
+  </aside>
+
+  <div class="shell-main">
+    <header class="topbar">
+      <a routerLink="/" class="d-flex align-items-center gap-2 text-decoration-none d-lg-none">
+        <span class="brand-mark" style="width: 34px; height: 34px; font-size: 1rem"><i class="bi bi-compass-fill"></i></span>
+        <span class="brand-serif fw-bold text-stl-navy">St. Lourde’s</span>
+      </a>
+      <h1 class="h5 mb-0 brand-serif d-none d-lg-block">{{ title() }}</h1>
+
+      <div class="d-flex align-items-center gap-2 ms-auto">
+        <div class="text-end d-none d-sm-block lh-sm">
+          <div class="fw-bold small">{{ auth.currentUser()?.name }}</div>
+          <small class="text-muted">{{ roleLabel() }}</small>
+        </div>
+        <button class="avatar d-lg-none" (click)="sheet.set('PROFILE')" aria-label="Account">{{ initials() }}</button>
+        <span class="avatar d-none d-lg-grid">{{ initials() }}</span>
+      </div>
+    </header>
+
+    <main class="shell-content"><router-outlet /></main>
+  </div>
+
+  <!-- Mobile bottom navigation -->
+  <nav class="bottom-nav d-lg-none">
+    @for (item of bottomItems(); track item.tab) {
+      <a class="bn-item" [class.active]="isActive(item)"
+         [routerLink]="item.path" [queryParams]="{ tab: item.tab }" (click)="close()">
+        <i class="bi" [class]="item.icon"></i>{{ item.label }}
+      </a>
+    }
+    @if (moreItems().length) {
+      <button class="bn-item" [class.active]="moreActive()" (click)="sheet.set('MORE')">
+        <i class="bi bi-grid-fill"></i>More
+      </button>
+    }
+  </nav>
+
+  @if (sheet() !== 'NONE') {
+    <div class="sheet-backdrop d-lg-none" (click)="close()"></div>
+    <div class="sheet d-lg-none" role="dialog">
+      @if (sheet() === 'MORE') {
+        @for (item of moreItems(); track item.tab) {
+          <a class="sheet-link" [class.active]="isActive(item)"
+             [routerLink]="item.path" [queryParams]="{ tab: item.tab }" (click)="close()">
+            <i class="bi fs-5" [class]="item.icon"></i> {{ item.label }}
+          </a>
+        }
+      } @else {
+        <div class="d-flex align-items-center gap-3 p-2 mb-2">
+          <span class="avatar" style="width: 46px; height: 46px">{{ initials() }}</span>
+          <div>
+            <div class="fw-bold">{{ auth.currentUser()?.name }}</div>
+            <small class="text-muted">{{ auth.currentUser()?.email }} • {{ roleLabel() }}</small>
+          </div>
+        </div>
+        <button class="btn btn-danger w-100" (click)="logout()">
+          <i class="bi bi-box-arrow-right"></i> Logout
+        </button>
+      }
+    </div>
+  }
+</div>

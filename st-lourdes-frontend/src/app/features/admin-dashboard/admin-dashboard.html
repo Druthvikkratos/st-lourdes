@@ -1,4 +1,4 @@
-<div class="container py-4">
+<div>
   <!-- Header Banner -->
   <div class="card card-classic p-4 mb-4 border-start border-4 border-warning">
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -31,70 +31,7 @@
       <button type="button" class="btn-close btn-sm" (click)="errorMsg.set('')"></button>
     </div>
   }
-
-  <!-- Navigation Tabs -->
-  <ul class="nav nav-pills mb-4 gap-2 flex-wrap">
-    <li class="nav-item">
-      <button
-        class="nav-link"
-        [class.active]="activeTab() === 'DISPATCH'"
-        [class.bg-stl-navy]="activeTab() === 'DISPATCH'"
-        (click)="activeTab.set('DISPATCH')"
-      >
-        <i class="bi bi-send-check-fill me-1"></i> Trip Dispatch ({{ trips().length }})
-      </button>
-    </li>
-    <li class="nav-item">
-      <button
-        class="nav-link"
-        [class.active]="activeTab() === 'REPORTS'"
-        [class.bg-stl-navy]="activeTab() === 'REPORTS'"
-        (click)="openReportsTab()"
-      >
-        <i class="bi bi-file-earmark-spreadsheet-fill me-1"></i> Monthly Reports
-      </button>
-    </li>
-    <li class="nav-item">
-      <button
-        class="nav-link"
-        [class.active]="activeTab() === 'TARIFFS'"
-        [class.bg-stl-navy]="activeTab() === 'TARIFFS'"
-        (click)="openTariffsTab()"
-      >
-        <i class="bi bi-currency-rupee me-1"></i> Tariffs & Packages
-      </button>
-    </li>
-    <li class="nav-item">
-      <button
-        class="nav-link"
-        [class.active]="activeTab() === 'FLEET'"
-        [class.bg-stl-navy]="activeTab() === 'FLEET'"
-        (click)="activeTab.set('FLEET')"
-      >
-        <i class="bi bi-car-front-fill me-1"></i> Fleet Vehicles
-      </button>
-    </li>
-    <li class="nav-item">
-      <button
-        class="nav-link"
-        [class.active]="activeTab() === 'USERS'"
-        [class.bg-stl-navy]="activeTab() === 'USERS'"
-        (click)="activeTab.set('USERS')"
-      >
-        <i class="bi bi-people-fill me-1"></i> Employees & Drivers
-      </button>
-    </li>
-    <li class="nav-item">
-      <button
-        class="nav-link"
-        [class.active]="activeTab() === 'SERVICES'"
-        [class.bg-stl-navy]="activeTab() === 'SERVICES'"
-        (click)="activeTab.set('SERVICES')"
-      >
-        <i class="bi bi-briefcase-fill me-1"></i> Travel Services
-      </button>
-    </li>
-  </ul>
+ 
 
   <!-- TAB 1: TRIP DISPATCH & ASSIGNMENT -->
   @if (activeTab() === 'DISPATCH') {

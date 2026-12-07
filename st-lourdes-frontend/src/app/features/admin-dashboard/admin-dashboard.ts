@@ -12,6 +12,8 @@ import { User } from '../../core/models/user.model';
 import { MonthlyReportResponse, TripService } from '../../core/services/trip-service';
 import { Trip, TripStatus } from '../../core/models/trip.model';
 import { DatePipe } from '@angular/common';
+import { ActivatedRoute } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 @Component({
   imports: [ReactiveFormsModule, DatePipe],
@@ -24,6 +26,7 @@ export class AdminDashboard {
   private api = inject(AdminMasterService);
   private tripsApi = inject(TripService);
   private fb = inject(FormBuilder);
+  private route = inject(ActivatedRoute);
 
   activeTab = signal<'DISPATCH' | 'REPORTS' | 'TARIFFS' | 'FLEET' | 'USERS' | 'SERVICES'>(
     'DISPATCH',
@@ -110,6 +113,16 @@ export class AdminDashboard {
     extraHourRate: [150, Validators.required],
     extraKmRate: [15, Validators.required],
   });
+
+  constructor() {
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((p) => {
+      const tab = p.get('tab');
+      if (tab === 'REPORTS') this.openReportsTab();
+      else if (tab === 'TARIFFS') this.openTariffsTab();
+      else if (tab === 'DISPATCH' || tab === 'FLEET' || tab === 'USERS' || tab === 'SERVICES')
+        this.activeTab.set(tab);
+    });
+  }
 
   ngOnInit() {
     this.loadAll();
@@ -275,7 +288,7 @@ export class AdminDashboard {
       licenseNo: raw.role === 'DRIVER' ? raw.licenseNo || undefined : undefined,
       licensePhotoUrl: raw.role === 'DRIVER' ? this.uploadedDocUrl() || undefined : undefined,
     };
-    
+
     this.api.createUser(payload).subscribe({
       next: (u) => {
         this.users.update((list) => [u, ...list]);

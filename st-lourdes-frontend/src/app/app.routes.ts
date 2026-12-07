@@ -1,29 +1,32 @@
 import { Routes } from '@angular/router';
 import { roleGuard } from './core/guards/role.guard';
 import { LoginComponent } from './features/auth/login-component/login-component';
-import { AdminDashboard } from './features/admin-dashboard/admin-dashboard';
-import { EmployeeDashboard } from './features/employee-dashboard/employee-dashboard';
-import { DriverDashboard } from './features/driver-dashboard/driver-dashboard';
 import { Home } from './features/public/home/home';
+import { Shell } from './shared/shell/shell';
 
 export const routes: Routes = [
-  { path: '', component: Home },
+  { path: '', component: Home, pathMatch: 'full' },
   { path: 'login', component: LoginComponent },
   {
-    path: 'admin',
-    component: AdminDashboard,
-    canActivate: [roleGuard(['ADMIN'])],
+    path: '',
+    component: Shell,
+    children: [
+      {
+        path: 'admin',
+        canActivate: [roleGuard(['ADMIN'])],
+        loadComponent: () => import('./features/admin-dashboard/admin-dashboard').then((m) => m.AdminDashboard),
+      },
+      {
+        path: 'employee',
+        canActivate: [roleGuard(['EMPLOYEE', 'PUBLIC'])],
+        loadComponent: () => import('./features/employee-dashboard/employee-dashboard').then((m) => m.EmployeeDashboard),
+      },
+      {
+        path: 'driver',
+        canActivate: [roleGuard(['DRIVER'])],
+        loadComponent: () => import('./features/driver-dashboard/driver-dashboard').then((m) => m.DriverDashboard),
+      },
+    ],
   },
-  {
-    path: 'employee',
-    component: EmployeeDashboard,
-    canActivate: [roleGuard(['EMPLOYEE', 'PUBLIC'])],
-  },
-  {
-    path: 'driver',
-    component: DriverDashboard,
-    canActivate: [roleGuard(['DRIVER'])],
-  },
-  { path: '', redirectTo: 'login', pathMatch: 'full' },
   { path: '**', redirectTo: 'login' },
 ];
