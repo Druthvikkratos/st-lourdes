@@ -34,7 +34,7 @@ const NAV: Record<string, NavItem[]> = {
 NAV['PUBLIC'] = NAV['EMPLOYEE'];
 
 const ROLE_LABEL: Record<string, string> = {
-  ADMIN: 'Transport Admin',
+  ADMIN: 'Administrator',
   EMPLOYEE: 'Corporate Traveller',
   DRIVER: 'Chauffeur',
   PUBLIC: 'Traveller',
