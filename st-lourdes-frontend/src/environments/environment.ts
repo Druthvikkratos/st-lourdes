@@ -5,5 +5,5 @@
 
 export const environment = {
   production: true,
-  apiUrl: 'https://st-lourdes-api.onrender.com/api',
+  apiUrl: 'https://st-lourdes.onrender.com/api',
 };
