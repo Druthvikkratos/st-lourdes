@@ -61,9 +61,10 @@ export class UsersController {
   )
   uploadDocument(@UploadedFile() file: Express.Multer.File) {
     if (!file) throw new BadRequestException('No file uploaded');
-    return {
-      url: `http://localhost:${process.env.PORT || 3000}/uploads/${file.filename}`,
-    };
+    const baseUrl =
+      process.env.PUBLIC_APP_URL ||
+      `http://localhost:${process.env.PORT || 3000}`;
+    return { url: `${baseUrl}/uploads/${file.filename}` };
   }
 
   @Roles(UserRole.ADMIN)

@@ -26,26 +26,48 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     SequelizeModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        dialect: 'postgres',
-        host: config.get<string>('DB_HOST', 'localhost'),
-        port: config.get<number>('DB_PORT', 5432),
-        username: config.get<string>('DB_USER', 'postgres'),
-        password: config.get<string>('DB_PASS', 'postgres'),
-        database: config.get<string>('DB_NAME', 'stlourdes_db'),
-        models: [
-          User,
-          ServiceType,
-          VehicleCategory,
-          Vehicle,
-          Trip,
-          RentalPackage,
-        ],
-        autoLoadModels: true,
-        synchronize: true,
-        sync: { alter: true }, // Automatically adds new columns without migrations!
-        logging: false,
-      }),
+      useFactory: (config: ConfigService) => {
+        const databaseUrl = config.get<string>('DATABASE_URL');
+        if (databaseUrl) {
+          return {
+            dialect: 'postgres',
+            uri: databaseUrl,
+            dialectOptions: {
+              ssl: { require: true, rejectUnauthorized: false },
+            },
+            models: [
+              User,
+              ServiceType,
+              VehicleCategory,
+              Vehicle,
+              Trip,
+              RentalPackage,
+            ],
+            autoLoadModels: true,
+            synchronize: false,
+            logging: false,
+          };
+        }
+        return {
+          dialect: 'postgres',
+          host: config.get<string>('DB_HOST', 'localhost'),
+          port: Number(config.get<string>('DB_PORT', '5432')),
+          username: config.get<string>('DB_USER', 'postgres'),
+          password: config.get<string>('DB_PASS', 'postgres'),
+          database: config.get<string>('DB_NAME', 'stlourdes_db'),
+          models: [
+            User,
+            ServiceType,
+            VehicleCategory,
+            Vehicle,
+            Trip,
+            RentalPackage,
+          ],
+          autoLoadModels: true,
+          synchronize: false,
+          logging: false,
+        };
+      },
     }),
     SequelizeModule.forFeature([
       User,
